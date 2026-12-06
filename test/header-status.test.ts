@@ -59,7 +59,8 @@ test("rootName is the last folder of the root path", () => {
 });
 
 test("the credentials row says which login the agent uses", () => {
-  assert.equal(credentialsLabel(true), "Using the API key from beam");
+  assert.equal(credentialsLabel(true), "Using CURSOR_API_KEY from beam");
+  assert.equal(credentialsLabel(true, true), "Saved Cursor login overrides beam's API key — sign out of the CLI to use CURSOR_API_KEY");
   assert.equal(credentialsLabel(false), "Using the saved Cursor login");
 });
 

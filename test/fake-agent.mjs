@@ -32,6 +32,17 @@ if (args[0] === "mcp" && args[1] === "enable") {
   process.exit(process.env.FAKE_MCP_FAIL ? 1 : 0);
 }
 if (args[0] === "mcp") process.exit(0);
+if (args[0] === "status" && args.includes("--format") && args.includes("json")) {
+  const file = process.env.FAKE_AGENT_ACCOUNT_FILE;
+  if (file && existsSync(file)) console.log(readFileSync(file, "utf8"));
+  else console.log(JSON.stringify({ status: "unauthenticated", isAuthenticated: false }));
+  process.exit(0);
+}
+if (args[0] === "logout") {
+  const file = process.env.FAKE_AGENT_ACCOUNT_FILE;
+  if (file && existsSync(file)) writeFileSync(file, JSON.stringify({ status: "unauthenticated", isAuthenticated: false }));
+  process.exit(0);
+}
 const hang = args.includes("--hang") ? args[args.indexOf("--hang") + 1] : undefined;
 const slowMs = Number(process.env.FAKE_AGENT_SLOW_MS ?? 600);
 

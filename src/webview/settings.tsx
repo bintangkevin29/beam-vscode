@@ -185,17 +185,25 @@ function SwitchRow({ name, hint, checked, onToggle }: { name: string; hint: Reac
 export function SettingsScreen({ settings, root, apiKey, models, onClose }: { settings: Settings; root: RootInfo | null; apiKey: boolean; models: Array<{ value: string; name: string }>; onClose: () => void }) {
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus(), []);
-  // `agent status` knows only the saved login, so with an API key from beam there is no user to show.
   const [account, setAccount] = useState<Account | null>(null);
   useEffect(() => {
     const onMessage = (event: MessageEvent<ToWebview>) => {
       if (event.data?.type === "account") setAccount(event.data.account);
     };
     window.addEventListener("message", onMessage);
-    if (!apiKey) post({ type: "get-account" });
+    post({ type: "get-account" });
     return () => window.removeEventListener("message", onMessage);
   }, [apiKey]);
-  const user = apiKey ? ["The CLI does not say which account a key belongs to."] : account ? [[account.name, account.email].filter(Boolean).join(" · "), account.team && `Team: ${account.team}`].filter(Boolean) : [];
+  const who = account ? [[account.name, account.email].filter(Boolean).join(" · "), account.team && `Team: ${account.team}`].filter(Boolean) : [];
+  const overridden = apiKey && account !== null;
+  const loginHint = overridden ? (
+    <>
+      <span className="setting-warn">{credentialsLabel(true, true)}</span>
+      {who.length > 0 && `\n${who.join("\n")}`}
+    </>
+  ) : (
+    [credentialsLabel(apiKey), ...(apiKey ? ["The CLI does not say which account a key belongs to."] : who)].join("\n")
+  );
   return (
     <section
       className="settings"
@@ -238,25 +246,14 @@ export function SettingsScreen({ settings, root, apiKey, models, onClose }: { se
           />
         </Group>
         <Group title="Account">
-          <Row name="Cursor login" hint={[credentialsLabel(apiKey), ...user].join("\n")}>
+          <Row name="Cursor login" hint={loginHint}>
             <span className="setting-actions">
               <button className="btn small primary" onClick={() => post({ type: "sign-in" })}>Sign in with Cursor</button>
+              {account && <button className="btn small ghost" onClick={() => post({ type: "sign-out" })}>Sign out of CLI</button>}
               <button className="btn small ghost" onClick={() => post({ type: "set-api-key" })}>Set API key…</button>
               {apiKey && <button className="btn small ghost" onClick={() => post({ type: "clear-api-key" })}>Remove API key</button>}
             </span>
           </Row>
-        </Group>
-        <Group title="Git">
-          <SwitchRow
-            name="Cursor as co-author on commits"
-            hint={
-              <>
-                Adds <code>Co-authored-by: Cursor</code> to the commits that the agent makes. Off removes it. A change reaches chats that open afterwards; open chats keep their value until the agent restarts.
-              </>
-            }
-            checked={settings.coauthorCommits}
-            onToggle={() => post({ type: "set-coauthor", commits: !settings.coauthorCommits })}
-          />
         </Group>
       </div>
     </section>

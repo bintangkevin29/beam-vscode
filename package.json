@@ -263,11 +263,6 @@
           "default": "agent",
           "description": "Path to the Cursor CLI binary."
         },
-        "beam.coauthor.commits": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Let Cursor add `Co-authored-by: Cursor <cursoragent@cursor.com>` to the commits that the agent makes. Off removes it. It applies to chats that open after the change; open chats keep their value until the agent restarts. The same switch is on beam's settings screen."
-        },
         "beam.accentColor": {
           "type": "string",
           "default": "",
@@ -311,14 +306,12 @@
     "react-dom": "19.3.1",
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1",
-    "shiki": "4.5.0",
-    "sql.js": "1.15.1"
+    "shiki": "4.5.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@types/sql.js": "^1.4.11",
     "@types/vscode": "1.100.0",
     "@vscode/vsce": "^4.0.0",
     "esbuild": "^0.28.2",

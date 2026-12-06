@@ -1,9 +1,7 @@
-import { copyFileSync, mkdirSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
+import { rmSync } from "node:fs";
 import path from "node:path";
 import * as esbuild from "esbuild";
 
-const require = createRequire(import.meta.url);
 const watch = process.argv.includes("--watch");
 /** `--name=value` */
 const option = (name) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -42,12 +40,6 @@ const webview = {
 
 // With --only=webview, only the webview's own folder is cleared, so the extension bundle in dist/ stays.
 for (const folder of only === "webview" ? [outdir] : ["dist", outdir]) rmSync(folder, { recursive: true, force: true });
-
-// src/usage.ts loads sql.js's WASM from next to the extension bundle.
-if (only !== "webview") {
-  mkdirSync("dist", { recursive: true });
-  copyFileSync(require.resolve("sql.js/dist/sql-wasm.wasm"), "dist/sql-wasm.wasm");
-}
 
 for (const options of only === "webview" ? [webview] : [extension, webview]) {
   const context = await esbuild.context({ bundle: true, sourcemap: true, logLevel: "info", ...options });

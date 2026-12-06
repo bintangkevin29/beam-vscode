@@ -9,12 +9,11 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, test, type TestContext } from "node:test";
 import type { ChatController as Controller } from "../src/chat";
-import { ASK_NOTE, BUILD_PROMPT, buildSubagentPrompt, MULTITASK_NOTE, PLAN_MODELS_NOTE, WHIP_PROMPT } from "../src/chats";
+import { ASK_NOTE, BUILD_PROMPT, buildSubagentPrompt, MULTITASK_NOTE, WHIP_PROMPT } from "../src/chats";
 import { steerPrompt } from "../src/context";
 import { approvalKey, projectDir } from "../src/mcp-approval";
 import { OPTIONS_KEY, parseOptions } from "../src/model-memory";
-import { MAX_CHATS, pasteUri, textLabel, type ChatSummary, type ContextUsage, type ToWebview } from "../src/protocol";
-import type { UsageSource } from "../src/usage";
+import { MAX_CHATS, pasteUri, textLabel, type ChatSummary, type ToWebview } from "../src/protocol";
 import { diffOwners, editNote } from "../src/webview/cards-logic";
 import { initialState, reduce } from "../src/webview/state";
 
@@ -225,7 +224,7 @@ const pidOf = (sessionId: string | undefined) => Number(sessionId?.split("-")[1]
 
 const optionsText = (options: Array<{ id: string; category?: string; currentValue: string }>) => options.map((option) => `${option.id}${option.category ? `(${option.category})` : ""}=${option.currentValue}`).join(" ");
 
-async function setup(t: TestContext, settings: Record<string, unknown> = {}, env: Record<string, number> = {}, remembered?: unknown, usageReader?: (source: UsageSource) => Promise<ContextUsage | null>, seed: Record<string, unknown> = {}) {
+async function setup(t: TestContext, settings: Record<string, unknown> = {}, env: Record<string, number> = {}, remembered?: unknown, seed: Record<string, unknown> = {}) {
   const root = repo();
   const log = path.join(os.tmpdir(), `beam-controller-log-${process.pid}-${Math.random().toString(36).slice(2)}.jsonl`);
   writeFileSync(log, "");
@@ -241,7 +240,7 @@ async function setup(t: TestContext, settings: Record<string, unknown> = {}, env
   const output = { lines: [] as string[], appendLine(line: string) { this.lines.push(line); }, append(text: string) { this.lines.push(text); } };
   const memory = { values: new Map<string, unknown>([...(remembered === undefined ? [] : [["beam.lastModel", remembered] as const]), ...Object.entries(seed)]), get: (key: string) => memory.values.get(key), update: async (key: string, value: unknown) => void memory.values.set(key, value) };
   const shared = { values: new Map<string, unknown>(), get: (key: string) => shared.values.get(key), update: async (key: string, value: unknown) => void shared.values.set(key, value) };
-  const controller = new ChatController(Uri.file(path.join(import.meta.dirname, "..")) as never, output as never, secrets as never, terminals as never, memory as never, shared as never, usageReader);
+  const controller = new ChatController(Uri.file(path.join(import.meta.dirname, "..")) as never, output as never, secrets as never, terminals as never, memory as never, shared as never);
 
   const posted: ToWebview[] = [];
   controller.onDidPost((message) => posted.push(message));
@@ -286,7 +285,7 @@ test("the first chat exists at ready, and `chats` comes before any message of a 
 
   // The pickers exist before the warm-up session answers: the first state has a mode and a model option, and the session's list is saved for the next window.
   assert.deepEqual(h.of("state", "chat-1")[0]?.options.map((option) => option.id), ["mode", "model"]);
-  assert.ok(parseOptions(h.memory.get(OPTIONS_KEY)).some((option) => option.id === "effort"));
+  assert.ok(parseOptions(h.memory.get(OPTIONS_KEY)).some((option) => option.id === "model" && option.values.length > 0));
 
   assert.equal(h.posted[0]?.type, "chats");
   const firstChatMessage = h.posted.findIndex((message) => "chatId" in message);
@@ -296,8 +295,7 @@ test("the first chat exists at ready, and `chats` comes before any message of a 
   assert.equal(first?.active, "chat-1");
   assert.equal(first?.apiKey, false);
   assert.equal(first?.root?.path, h.root);
-  // The CLI's categories reach the webview, and a parameterized model lists its parameters.
-  assert.equal(h.options("chat-1"), "mode(mode)=agent model(model)=fake-model effort(thought_level)=medium fast(model_config)=false");
+  assert.equal(h.options("chat-1"), "mode=agent model=fake-model");
   assert.equal(h.of("chats").at(-1)?.root?.path, h.root);
   assert.equal(h.summary("chat-1").title, "New chat");
 });
@@ -357,28 +355,22 @@ test("the working chat shows its step, and the status bar counts the agents", as
   assert.equal(h.stub.statusItems[0]?.visible, false);
 });
 
-test("the model, its parameters and the mode belong to one chat, and a change does not wait for other chats", async (t) => {
+test("the model and the mode belong to one chat, and a change does not wait for other chats", async (t) => {
   const h = await setup(t);
   await h.ready();
   await h.warm("chat-1");
   h.controller.openChat();
   await h.warm("chat-2");
-  const plain = "model(model)=fake-model effort(thought_level)=medium fast(model_config)=false";
 
   await h.controller.handle({ type: "set-option", chatId: "chat-1", id: "mode", value: "plan" });
-  assert.equal(h.options("chat-1"), `mode(mode)=plan ${plain}`);
-  assert.equal(h.options("chat-2"), `mode(mode)=agent ${plain}`);
+  assert.equal(h.options("chat-1"), "mode=plan model=fake-model");
+  assert.equal(h.options("chat-2"), "mode=agent model=fake-model");
 
-  // A parameter changes in one chat only.
-  await h.controller.handle({ type: "set-option", chatId: "chat-1", id: "effort", value: "high" });
-  assert.equal(h.options("chat-1"), "mode(mode)=plan model(model)=fake-model effort(thought_level)=high fast(model_config)=false");
-  assert.equal(h.options("chat-2"), `mode(mode)=agent ${plain}`);
-
-  // A new model replaces the parameters of that chat only.
-  await h.controller.handle({ type: "set-option", chatId: "chat-2", id: "model", value: "composer-2.5" });
-  assert.equal(h.options("chat-1"), "mode(mode)=plan model(model)=fake-model effort(thought_level)=high fast(model_config)=false");
-  assert.equal(h.options("chat-2"), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=false");
-  assert.deepEqual(h.memory.get("beam.lastModel"), { model: "composer-2.5", values: { fast: "false" } });
+  // A new model changes that chat only.
+  await h.controller.handle({ type: "set-option", chatId: "chat-2", id: "model", value: "composer-2.5[fast=true]" });
+  assert.equal(h.options("chat-1"), "mode=plan model=fake-model");
+  assert.equal(h.options("chat-2"), "mode=agent model=composer-2.5[fast=true]");
+  assert.deepEqual(h.memory.get("beam.lastModel"), { model: "composer-2.5[fast=true]", values: {} });
 
   // The change went to the process of chat-2, and the process of chat-1 never heard of it.
   const changes = h.calls().filter((call) => call.method === "session/set_config_option" && call.params?.configId === "model");
@@ -387,112 +379,51 @@ test("the model, its parameters and the mode belong to one chat, and a change do
   // A new chat starts with the model that the user chose last.
   const third = h.controller.openChat();
   await h.warm(third!.id);
-  assert.equal(h.options("chat-3"), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=false");
+  assert.equal(h.options("chat-3"), "mode=agent model=composer-2.5[fast=true]");
 
-  // While chat-1 works, another chat may change its model and parameters.
+  // While chat-1 works, another chat may change its mode and model.
   const turn = h.controller.prompt("slow work", [], "chat-1");
   await waitFor(() => h.summary("chat-1").status === "running", "chat-1 to run");
   const errors = h.of("error", "chat-2").length;
-  await h.controller.handle({ type: "set-option", chatId: "chat-2", id: "fast", value: "true" });
-  assert.equal(h.of("error", "chat-2").length, errors);
-  assert.equal(h.options("chat-2"), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=true");
-  assert.equal(h.options("chat-1"), "mode(mode)=plan model(model)=fake-model effort(thought_level)=high fast(model_config)=false");
-  assert.deepEqual(h.memory.get("beam.lastModel"), { model: "composer-2.5", values: { fast: "true" } });
   await h.controller.handle({ type: "set-option", chatId: "chat-2", id: "mode", value: "ask" });
-  assert.equal(h.options("chat-2"), "mode(mode)=ask model(model)=composer-2.5 fast(model_config)=true");
+  assert.equal(h.of("error", "chat-2").length, errors);
+  assert.equal(h.options("chat-2"), "mode=ask model=composer-2.5[fast=true]");
+  assert.equal(h.options("chat-1"), "mode=plan model=fake-model");
   await turn;
-  assert.equal(h.options("chat-1"), "mode(mode)=plan model(model)=fake-model effort(thought_level)=high fast(model_config)=false");
+  assert.equal(h.options("chat-1"), "mode=plan model=fake-model");
 });
 
-test("a model pick and its effort in one message: the effort goes after the model change, once the CLI lists the new model's options", async (t) => {
-  const h = await setup(t);
+test("a chat that has no model of its own starts from the model that the workspace remembered", async (t) => {
+  const h = await setup(t, {}, {}, { model: "composer-2.5[fast=true]", values: {} });
   await h.ready();
   await h.warm("chat-1");
-  await h.controller.handle({ type: "set-option", chatId: "chat-1", id: "model", value: "fake-model", after: { id: "effort", value: "high" } });
-  // A model without an effort option: the second change fails with an error, and the model change stays.
-  await h.controller.handle({ type: "set-option", chatId: "chat-1", id: "model", value: "composer-2.5", after: { id: "effort", value: "high" } });
-  const changes = h.calls().filter((call) => call.method === "session/set_config_option").map((call) => `${call.params?.configId}=${call.params?.value}`);
-  assert.deepEqual(changes, ["model=fake-model", "effort=high", "model=composer-2.5", "effort=high"]);
-  assert.equal(h.options("chat-1"), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=false");
-  // The model change went through, so the chat keeps it; the error names the option that the new model lacks.
-  assert.match(h.of("error", "chat-1").at(-1)?.message ?? "", /effort/);
-  assert.deepEqual(h.memory.get("beam.lastModel"), { model: "composer-2.5", values: { fast: "false" } });
-});
-
-test("the model catalog comes with the first session, and the executor levels with the first plan card", async (t) => {
-  const h = await setup(t);
-  await h.ready();
-  await h.warm("chat-1");
-  const catalog = await waitFor(() => h.of("model-catalog")[0], "the model catalog");
-  assert.deepEqual(Object.keys(catalog.catalog), ["fake-model", "composer-2.5"]);
-  assert.deepEqual(catalog.catalog["fake-model"]?.map((option) => `${option.id}(${option.category})`), ["effort(thought_level)", "fast(model_config)"]);
-  assert.deepEqual(catalog.catalog["composer-2.5"]?.map((option) => option.id), ["fast"]);
-  assert.equal(h.of("executors").length, 0, "no plan card yet");
-
-  const turn = h.controller.prompt("create plan", [], "chat-1");
-  await waitFor(() => h.of("plan", "chat-1")[0], "the plan card");
-  const executors = await waitFor(() => h.of("executors")[0], "the executor ID");
-  // The fake lists each model's parameters at their defaults, so the saved level of fake-model is low.
-  assert.deepEqual(executors.executors, { "fake-model": "fake-model-low" });
-  await h.controller.handle({ type: "cancel", chatId: "chat-1" });
-  await turn;
-
-  // A reload of the panel gets both again.
-  const before = { catalog: h.of("model-catalog").length, executors: h.of("executors").length };
-  await h.ready();
-  assert.equal(h.of("model-catalog").length, before.catalog + 1);
-  assert.equal(h.of("executors").length, before.executors + 1);
-});
-
-test("the first Plan mode message asks the agent for the Task tool's allowed models, the thread hides the note, and the picker keeps the models that the reply lists", async (t) => {
-  const h = await setup(t);
-  await h.ready();
-  await h.warm("chat-1");
-  await h.controller.handle({ type: "set-option", chatId: "chat-1", id: "mode", value: "plan" });
-  const turn = h.controller.prompt("create plan", [], "chat-1");
-  await waitFor(() => h.of("executors")[0], "the executor ID");
-  // The fake lists `fake-model-low` and one model that the picker lacks.
-  assert.deepEqual(h.of("executors").at(-1)?.executors, { "fake-model": "fake-model-low" });
-  assert.equal(promptTexts(h.calls()).at(-1), `create plan\n\n${PLAN_MODELS_NOTE}`);
-  assert.equal(h.of("user", "chat-1").at(-1)?.text, "create plan", "the thread shows no note");
-  await h.controller.handle({ type: "cancel", chatId: "chat-1" });
-  await turn;
-  // One try per run: the next Plan mode message goes out as it is.
-  await h.controller.prompt("and then", [], "chat-1");
-  assert.equal(promptTexts(h.calls()).at(-1), "and then");
-});
-
-test("a chat that has no model of its own starts from the model that the workspace remembered, with its parameters", async (t) => {
-  const h = await setup(t, {}, {}, { model: "composer-2.5", values: { fast: "true" } });
-  await h.ready();
-  await h.warm("chat-1");
-  assert.equal(h.options("chat-1"), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=true");
+  assert.equal(h.options("chat-1"), "mode=agent model=composer-2.5[fast=true]");
   assert.equal(h.of("error").length, 0);
   // The fake process started on fake-model, so beam changed it before any prompt.
   const methods = h.calls().filter((call) => call.method === "session/set_config_option").map((call) => `${call.params?.configId}=${call.params?.value}`);
-  assert.deepEqual(methods, ["model=composer-2.5", "fast=true"]);
+  assert.deepEqual(methods, ["model=composer-2.5[fast=true]"]);
 
   // A new tab shows the remembered model at once, before its own session answers.
   const second = h.controller.openChat(false);
-  assert.equal(h.options(second!.id), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=true");
+  assert.equal(h.options(second!.id), "mode=agent model=composer-2.5[fast=true]");
 });
 
 test("a remembered model wins over `beam.model`, and a model that the CLI does not list is skipped with a log line", async (t) => {
-  const remembered = await setup(t, { model: "composer-2.5" }, {}, { model: "fake-model", values: { effort: "high" } });
+  const remembered = await setup(t, { model: "composer-2.5[fast=true]" }, {}, { model: "fake-model", values: {} });
   await remembered.ready();
   await remembered.warm("chat-1");
-  assert.equal(remembered.options("chat-1"), "mode(mode)=agent model(model)=fake-model effort(thought_level)=high fast(model_config)=false");
+  assert.equal(remembered.options("chat-1"), "mode=agent model=fake-model");
   remembered.controller.dispose();
 
-  const gone = await setup(t, { model: "composer-2.5" }, {}, { model: "gone-model", values: { effort: "high" } });
+  const gone = await setup(t, { model: "composer-2.5[fast=true]" }, {}, { model: "gone-model", values: {} });
   await gone.ready();
   await gone.warm("chat-1");
-  // The parameters of the missing model are not applied to another model, and `beam.model` takes over.
-  assert.equal(gone.options("chat-1"), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=false");
+  // The missing model is skipped, and `beam.model` takes over.
+  assert.equal(gone.options("chat-1"), "mode=agent model=composer-2.5[fast=true]");
   assert.equal(gone.of("error").length, 0);
   assert.ok(gone.output.lines.some((line) => line.includes("the remembered model gone-model is not in the CLI's list")));
   // Nothing the user chose changed, so the memory stays as it was.
-  assert.deepEqual(gone.memory.get("beam.lastModel"), { model: "gone-model", values: { effort: "high" } });
+  assert.deepEqual(gone.memory.get("beam.lastModel"), { model: "gone-model", values: {} });
 });
 
 test("a chat that restarts its agent keeps its own model, not the one that the workspace remembers", async (t) => {
@@ -501,30 +432,30 @@ test("a chat that restarts its agent keeps its own model, not the one that the w
   await h.warm("chat-1");
   h.controller.openChat();
   await h.warm("chat-2");
-  await h.controller.handle({ type: "set-option", chatId: "chat-1", id: "model", value: "composer-2.5" });
-  await h.controller.handle({ type: "set-option", chatId: "chat-2", id: "effort", value: "low" });
-  assert.deepEqual(h.memory.get("beam.lastModel"), { model: "fake-model", values: { effort: "low", fast: "false" } });
+  await h.controller.handle({ type: "set-option", chatId: "chat-1", id: "model", value: "composer-2.5[fast=true]" });
+  await h.controller.handle({ type: "set-option", chatId: "chat-2", id: "model", value: "fake-model" });
+  assert.deepEqual(h.memory.get("beam.lastModel"), { model: "fake-model", values: {} });
 
   await h.controller.prompt("first", [], "chat-1");
   await h.controller.prompt("please crash", [], "chat-1");
   await h.controller.prompt("again", [], "chat-1");
-  assert.equal(h.options("chat-1"), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=false");
-  assert.equal(h.options("chat-2"), "mode(mode)=agent model(model)=fake-model effort(thought_level)=low fast(model_config)=false");
+  assert.equal(h.options("chat-1"), "mode=agent model=composer-2.5[fast=true]");
+  assert.equal(h.options("chat-2"), "mode=agent model=fake-model");
 });
 
 test("`beam.model` is a model name for a new agent process; a rejected name posts the error and keeps the CLI's model", async (t) => {
-  const accepted = await setup(t, { model: "composer-2.5" });
+  const accepted = await setup(t, { model: "composer-2.5[fast=true]" });
   await accepted.ready();
   await accepted.warm("chat-1");
-  assert.equal(accepted.options("chat-1"), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=false");
+  assert.equal(accepted.options("chat-1"), "mode=agent model=composer-2.5[fast=true]");
   assert.equal(accepted.of("error").length, 0);
   accepted.controller.dispose();
 
-  const rejected = await setup(t, { model: "composer-2.5[fast=true]" });
+  const rejected = await setup(t, { model: "composer-2.5" });
   await rejected.ready();
   await rejected.warm("chat-1");
-  assert.equal(rejected.options("chat-1"), "mode(mode)=agent model(model)=fake-model effort(thought_level)=medium fast(model_config)=false");
-  assert.match(rejected.of("error", "chat-1")[0]?.message ?? "", /^Couldn't select the model "composer-2\.5\[fast=true\]" from the beam\.model setting: Invalid model value: composer-2\.5\[fast=true\]\. The agent keeps fake-model\.$/);
+  assert.equal(rejected.options("chat-1"), "mode=agent model=fake-model");
+  assert.match(rejected.of("error", "chat-1")[0]?.message ?? "", /^Couldn't select the model "composer-2\.5" from the beam\.model setting: Invalid model value: composer-2\.5\. The agent keeps fake-model\.$/);
 });
 
 test("an approval request marks its chat as waiting, names the request, and alerts when the chat is in the background", async (t) => {
@@ -901,7 +832,7 @@ test("after a crash, only the chat of that process loads its session at its next
   assert.equal(h.of("chunk", "chat-2").map((message) => message.text).join(""), "fake reply: secondfake reply: second again");
   assert.equal(h.summary("chat-2").status, "idle");
   assert.equal(h.of("error", "chat-2").length, 0);
-  assert.equal(h.options("chat-2"), "mode(mode)=agent model(model)=fake-model effort(thought_level)=medium fast(model_config)=false");
+  assert.equal(h.options("chat-2"), "mode=agent model=fake-model");
 });
 
 test("the history marks open chats, switches to the tab of an open chat, and opens any other chat in a new tab", async (t) => {
@@ -934,7 +865,7 @@ test("the history marks open chats, switches to the tab of an open chat, and ope
   assert.deepEqual(h.of("user", "chat-3").map((message) => message.text), ["replayed message"]);
   assert.equal(h.of("chunk", "chat-3").map((message) => message.text).join(""), "replayed reply");
   assert.ok(h.of("state", "chat-3").some((state) => state.status === "loading"));
-  assert.equal(h.options("chat-3"), "mode(mode)=agent model(model)=fake-model effort(thought_level)=medium fast(model_config)=false");
+  assert.equal(h.options("chat-3"), "mode=agent model=fake-model");
   assert.equal((await h.controller.loadSession("fake-elsewhere-1"))?.id, "chat-3");
   assert.equal(h.controller.summaries().length, 3);
 });
@@ -1024,7 +955,7 @@ test("a chat tail kept via keep-recent seeds a past chat opened from home in a n
   await waitFor(() => (tab2.webview.posted as ToWebview[]).some((m) => m.type === "replay"), "the replay in the new editor tab");
 
   // Saved in workspaceState so a fresh controller after reload still seeds it.
-  const h2 = await setup(t, {}, {}, undefined, undefined, { [ChatController.recentKey]: h.memory.get(ChatController.recentKey) });
+  const h2 = await setup(t, {}, {}, undefined, { [ChatController.recentKey]: h.memory.get(ChatController.recentKey) });
   await h2.ready();
   await h2.controller.handle({ type: "open-history-chat", sessionId, title: "Fake chat title" });
   const restoredId = h2.controller.activeChat()!.id;
@@ -1361,8 +1292,7 @@ test("Build accepts the plan, and the build turn starts in Agent mode when the t
   // The agent gets the build prompt; the thread does not show it.
   assert.deepEqual(h.of("user", "chat-1").map((message) => message.text), ["create plan"]);
   assert.equal((prompts().at(-1)?.params?.prompt as Array<{ type: string; text?: string }>).find((block) => block.type === "text")?.text, BUILD_PROMPT);
-  assert.equal(h.options("chat-1").split(" ")[0], "mode(mode)=agent");
-  // The first Plan mode reply starts with the model list that the plan models note asks for.
+  assert.equal(h.options("chat-1").split(" ")[0], "mode=agent");
   assert.ok(h.of("chunk", "chat-1").map((message) => message.text).join("").includes("plan: accepted"));
   assert.deepEqual(h.of("plan-resolved", "chat-1").map((message) => message.outcome), ["accepted"]);
 });
@@ -1383,7 +1313,7 @@ test("Build with subagent: the same session switches to Agent mode and one promp
 
   // The agent gets the build prompt and the plan; the thread shows neither.
   assert.deepEqual(h.of("user", "chat-1").map((message) => message.text), ["create plan"]);
-  assert.equal(h.options("chat-1"), "mode(mode)=agent model(model)=fake-model effort(thought_level)=medium fast(model_config)=false");
+  assert.equal(h.options("chat-1"), "mode=agent model=fake-model");
   // One agent process, one session: the build runs in the session that made the plan, so it keeps the context.
   assert.equal(h.pids().length, 1);
   assert.equal(h.calls().filter((call) => call.method === "session/new").length, 1);
@@ -1507,8 +1437,8 @@ test("a crash of one chat's process leaves a running chat alone, and the crashed
   const methods = h.calls().filter((call) => call.pid === pid && call.method).map((call) => `${call.method}${call.method === "session/load" ? `:${call.params?.sessionId}` : ""}${call.method === "session/set_config_option" ? `:${call.params?.configId}=${call.params?.value}` : ""}`);
   // The CLI loads a session in Agent mode, and the chat that was in Plan mode gets its mode back.
   assert.deepEqual(methods, ["initialize", `session/load:${two}`, "session/set_config_option:mode=plan", "session/prompt"]);
-  assert.equal(h.options("chat-2"), "mode(mode)=plan model(model)=fake-model effort(thought_level)=medium fast(model_config)=false");
-  assert.equal(h.options("chat-1"), "mode(mode)=agent model(model)=fake-model effort(thought_level)=medium fast(model_config)=false");
+  assert.equal(h.options("chat-2"), "mode=plan model=fake-model");
+  assert.equal(h.options("chat-1"), "mode=agent model=fake-model");
   assert.equal(h.of("error", "chat-2").length, 1);
 });
 
@@ -1522,7 +1452,7 @@ test("a chat with a lost session resumes and a history chat opens while another 
   await h.controller.prompt("second", [], "chat-2");
   h.controller.openChat();
   await h.warm("chat-3");
-  await h.controller.handle({ type: "set-option", chatId: "chat-3", id: "model", value: "composer-2.5" });
+  await h.controller.handle({ type: "set-option", chatId: "chat-3", id: "model", value: "composer-2.5[fast=true]" });
   const one = h.summary("chat-1").sessionId!;
   await h.controller.prompt("please crash", [], "chat-1");
 
@@ -1535,33 +1465,33 @@ test("a chat with a lost session resumes and a history chat opens while another 
   const loaded = await h.controller.loadSession("fake-elsewhere-1");
   assert.equal(loaded?.id, "chat-4");
   assert.equal(h.stub.notices.length, 0);
-  assert.equal(h.options("chat-3"), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=false");
+  assert.equal(h.options("chat-3"), "mode=agent model=composer-2.5[fast=true]");
   assert.equal(h.summary("chat-3").status, "running");
   await slow;
-  assert.equal(h.options("chat-3"), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=false");
-  assert.equal(h.options("chat-4"), "mode(mode)=agent model(model)=fake-model effort(thought_level)=medium fast(model_config)=false");
+  assert.equal(h.options("chat-3"), "mode=agent model=composer-2.5[fast=true]");
+  assert.equal(h.options("chat-4"), "mode=agent model=fake-model");
 });
 
-test("a model change in a chat without a session drops the parameters of the old model", async (t) => {
+test("a model change in a chat without a session is applied on the next session", async (t) => {
   const h = await setup(t);
   await h.ready();
   await h.warm("chat-1");
   h.controller.openChat();
   await h.warm("chat-2");
   await h.controller.prompt("please crash", [], "chat-1");
-  assert.equal(h.options("chat-1"), "mode(mode)=agent model(model)=fake-model effort(thought_level)=medium fast(model_config)=false");
+  assert.equal(h.options("chat-1"), "mode=agent model=fake-model");
 
-  await h.controller.handle({ type: "set-option", chatId: "chat-1", id: "model", value: "composer-2.5" });
-  assert.equal(h.options("chat-1"), "mode(mode)=agent model(model)=composer-2.5");
-  assert.equal(h.options("chat-2"), "mode(mode)=agent model(model)=fake-model effort(thought_level)=medium fast(model_config)=false");
-  assert.deepEqual(h.memory.get("beam.lastModel"), { model: "composer-2.5", values: {} });
+  await h.controller.handle({ type: "set-option", chatId: "chat-1", id: "model", value: "composer-2.5[fast=true]" });
+  assert.equal(h.options("chat-1"), "mode=agent model=composer-2.5[fast=true]");
+  assert.equal(h.options("chat-2"), "mode=agent model=fake-model");
+  assert.deepEqual(h.memory.get("beam.lastModel"), { model: "composer-2.5[fast=true]", values: {} });
 
-  // The next session applies the model, and the CLI brings the parameters of that model.
+  // The next session applies the model.
   await h.controller.prompt("hello", [], "chat-1");
-  assert.equal(h.options("chat-1"), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=false");
+  assert.equal(h.options("chat-1"), "mode=agent model=composer-2.5[fast=true]");
   const pid = h.pids().at(-1);
   const applied = h.calls().filter((call) => call.pid === pid && call.method === "session/set_config_option").map((call) => `${call.params?.configId}=${call.params?.value}`);
-  assert.deepEqual(applied, ["model=composer-2.5"]);
+  assert.deepEqual(applied, ["model=composer-2.5[fast=true]"]);
 });
 
 test("a subagent that never reported its end stops running when the turn errors", async (t) => {
@@ -1625,92 +1555,6 @@ test("a webview that loads again gets the pending approval cards of every chat o
   const done = h.posted.length;
   await h.ready();
   assert.equal(h.posted.slice(done).filter((message) => message.type === "permission").length, 0);
-});
-
-test("a chat's context usage is read after each turn and after a webview reload, and only a changed value is sent", async (t) => {
-  const reads: UsageSource[] = [];
-  let next: ContextUsage | null = { used: 1000, max: 200_000, categories: [{ id: "conversation", label: "Conversation", tokens: 1000 }] };
-  const h = await setup(t, {}, {}, undefined, async (source) => {
-    reads.push(source);
-    return next;
-  });
-  await h.ready();
-  await h.warm("chat-1");
-  // A new chat has no store yet, so nothing is read before its first turn ends.
-  assert.equal(h.of("usage", "chat-1").length, 0);
-
-  await h.controller.prompt("hello", [], "chat-1");
-  const first = await waitFor(() => h.of("usage", "chat-1")[0], "the usage after the first turn");
-  assert.deepEqual(first.usage, next);
-  assert.equal(reads[0]?.sessionId, h.summary("chat-1").sessionId);
-  assert.match(reads[0]?.wasmPath ?? "", /dist[\\/]sql-wasm\.wasm$/);
-
-  // The same value is not sent again; a failed read keeps the value that the panel shows.
-  await h.controller.prompt("again", [], "chat-1");
-  await waitFor(() => reads.length >= 2, "the second read");
-  next = null;
-  await h.controller.prompt("third", [], "chat-1");
-  await waitFor(() => reads.length >= 3, "the third read");
-  assert.equal(h.of("usage", "chat-1").length, 1);
-
-  next = { used: 2000, max: 200_000, categories: [] };
-  await h.controller.prompt("fourth", [], "chat-1");
-  await waitFor(() => h.of("usage", "chat-1").length === 2, "the changed usage");
-  assert.equal(h.of("usage", "chat-1")[1]?.usage?.used, 2000);
-
-  // A webview that loads again has lost it, so the controller sends the last value after the chat's state.
-  const mark = h.posted.length;
-  await h.ready();
-  const again = h.posted.slice(mark);
-  assert.equal(again.filter((message) => message.type === "usage").length, 1);
-  assert.ok(again.findIndex((message) => message.type === "usage") > again.findIndex((message) => message.type === "state"));
-});
-
-test("usage is per chat, and a chat that closed gets none", async (t) => {
-  const h = await setup(t, {}, {}, undefined, async (source) => ({ used: source.sessionId.length, max: 1000, categories: [] }));
-  await h.ready();
-  await h.warm("chat-1");
-  h.controller.openChat();
-  await h.warm("chat-2");
-  await Promise.all([h.controller.prompt("one", [], "chat-1"), h.controller.prompt("two", [], "chat-2")]);
-  await waitFor(() => h.of("usage", "chat-1").length === 1 && h.of("usage", "chat-2").length === 1, "the usage of both chats");
-  const closing = h.controller.prompt("slow", [], "chat-2");
-  h.controller.closeChat("chat-2");
-  await closing;
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.equal(h.of("usage", "chat-2").length, 1);
-});
-
-test("the context usage is read while a turn runs, one read at a time, and the polling stops with the turn", async (t) => {
-  const Controller = ChatController as unknown as { usagePollMs: number };
-  const before = Controller.usagePollMs;
-  Controller.usagePollMs = 30;
-  t.after(() => void (Controller.usagePollMs = before));
-  let reads = 0;
-  let running = 0;
-  let overlapped = false;
-  const h = await setup(t, {}, {}, undefined, async () => {
-    running += 1;
-    // The read at the end of a turn may overlap a poll that is still running; only polls must not.
-    if (running > 1 && h.summary("chat-1").status === "running") overlapped = true;
-    reads += 1;
-    // Slower than the poll, so a poll that did not wait would overlap.
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    running -= 1;
-    return { used: reads, max: 1000, categories: [] };
-  });
-  await h.ready();
-  await h.warm("chat-1");
-  const turn = h.controller.prompt("slow", [], "chat-1");
-  // Usage reaches the webview before the turn ends.
-  await waitFor(() => h.of("usage", "chat-1").length >= 2, "two usage messages during the turn");
-  assert.equal(h.summary("chat-1").status, "running");
-  await turn;
-  await waitFor(() => running === 0, "the last read");
-  assert.equal(overlapped, false);
-  const settled = reads;
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  assert.equal(reads, settled, "no read after the turn has ended");
 });
 
 /** The text blocks of each `session/prompt` that the fake saw. */
@@ -1987,8 +1831,8 @@ test("set-setting writes beam.model, beam.agentPath, beam.doodle and beam.whip, 
   await h.controller.handle({ type: "set-setting", key: "whip", value: false });
   assert.equal(stub.settings.whip, false);
   assert.equal(h.of("settings").at(-1)?.settings.whip, false);
-  await h.controller.handle({ type: "set-setting", key: "coauthor.commits" as "model", value: "x" });
-  assert.equal(stub.settings["coauthor.commits"], undefined);
+  await h.controller.handle({ type: "set-setting", key: "unknown" as "model", value: "x" });
+  assert.equal(stub.settings.unknown, undefined);
 });
 
 test("a CLI title made of the leading skills does not replace the title of the message, in the tab and in the history", async (t) => {
@@ -2018,17 +1862,17 @@ test("a CLI title does not replace the title of a first message that carries a n
   const h = await setup(t);
   await h.ready();
   await h.warm("chat-1");
-  await h.controller.handle({ type: "set-option", chatId: "chat-1", id: "mode", value: "plan" });
+  await h.controller.handle({ type: "set-multitask", on: true });
   await h.controller.prompt("name me", [], "chat-1");
-  assert.ok(promptTexts(h.calls()).at(-1)?.endsWith(PLAN_MODELS_NOTE), "the note went out");
-  assert.equal(h.summary("chat-1").title, "name me", "plan models note");
+  assert.ok(promptTexts(h.calls()).at(-1)?.endsWith(MULTITASK_NOTE), "the note went out");
+  assert.equal(h.summary("chat-1").title, "name me", "multitask note");
   const sessionId = h.summary("chat-1").sessionId!;
   assert.equal((await h.controller.listChats()).find((entry) => entry.sessionId === sessionId)?.title, "name me", "the history shows it too");
 });
 
 test("a replayed chat splits off its skills with the command list of the last run, and drops a CLI title made of them", async (t) => {
   // `session/load` replays the chat before the CLI sends its command list.
-  const h = await setup(t, {}, {}, undefined, undefined, { "beam.commands": [{ name: "goal", description: "" }] });
+  const h = await setup(t, {}, {}, undefined, { "beam.commands": [{ name: "goal", description: "" }] });
   const loaded = await h.controller.loadSession("fake-skills-1", "Goal Fake");
   assert.equal(loaded?.title, "replayed message");
   const user = h.of("user", loaded!.id).at(-1);
@@ -2080,7 +1924,7 @@ const savedTabs = (patch: Record<string, unknown> = {}) => ({
 });
 
 test("the tabs of the last run come back with their IDs and titles, and a new chat never reuses an ID", async (t) => {
-  const h = await setup(t, {}, {}, undefined, undefined, { "beam.openChats": savedTabs() });
+  const h = await setup(t, {}, {}, undefined, { "beam.openChats": savedTabs() });
   await h.ready();
   const chats = h.of("chats").at(-1);
   assert.deepEqual(chats?.chats.map((chat) => [chat.id, chat.title, chat.sessionId]), [
@@ -2094,7 +1938,7 @@ test("the tabs of the last run come back with their IDs and titles, and a new ch
 });
 
 test("a restored tab that the webview has no transcript for is replayed when it is active, and the others when they are shown", async (t) => {
-  const h = await setup(t, {}, {}, undefined, undefined, { "beam.openChats": savedTabs() });
+  const h = await setup(t, {}, {}, undefined, { "beam.openChats": savedTabs() });
   await h.controller.handle({ type: "ready", instance: "run-1", have: [] });
   await h.idle("chat-2");
   assert.equal(h.summary("chat-2").last, "Restored after the reload");
@@ -2117,7 +1961,7 @@ test("a restored tab that the webview has no transcript for is replayed when it 
 });
 
 test("a restored tab that the webview kept a transcript for loads its session quietly at its first message", async (t) => {
-  const h = await setup(t, {}, {}, undefined, undefined, { "beam.openChats": savedTabs() });
+  const h = await setup(t, {}, {}, undefined, { "beam.openChats": savedTabs() });
   await h.controller.handle({ type: "ready", instance: "run-1", have: ["chat-1", "chat-2"] });
   await h.idle("chat-2");
   await waitFor(() => h.summary("chat-2").sessionId === "fake-elsewhere-2" && h.calls().some((call) => call.method === "session/load"), "the quiet load of the active tab");
@@ -2234,21 +2078,8 @@ test("an editor tab comes back after a reload from its webview state, and its ch
   assert.deepEqual(h.controller.summaries().map((chat) => chat.id), ["chat-1", "chat-5", "chat-6", "chat-7", "chat-8"]);
 });
 
-test("a restored tab gets the model catalog and then the executors, with no new session", async (t) => {
-  const h = await setup(t, {}, {}, undefined, undefined, { "beam.openChats": savedTabs() });
-  await h.controller.handle({ type: "ready", instance: "run-1", have: ["chat-1", "chat-2"] });
-  await waitFor(() => h.of("model-catalog")[0], "the model catalog after a session/load");
-  assert.equal(h.calls().filter((call) => call.method === "session/new").length, 0);
-  const turn = h.controller.prompt("create plan", [], "chat-2");
-  await waitFor(() => h.of("plan", "chat-2")[0], "the plan card");
-  const executors = await waitFor(() => h.of("executors")[0], "the executor ID");
-  assert.deepEqual(executors.executors, { "fake-model": "fake-model-low" });
-  await h.controller.handle({ type: "cancel", chatId: "chat-2" });
-  await turn;
-});
-
 test("a transcript from another run is not trusted: its tabs are replayed", async (t) => {
-  const h = await setup(t, {}, {}, undefined, undefined, { "beam.openChats": savedTabs() });
+  const h = await setup(t, {}, {}, undefined, { "beam.openChats": savedTabs() });
   await h.controller.handle({ type: "ready", instance: "run-0", have: ["chat-2"] });
   await h.idle("chat-2");
   assert.deepEqual(h.of("user", "chat-2").map((message) => message.text), ["replayed message"]);
@@ -2271,41 +2102,41 @@ test("the open tabs are saved, without sessions that have no prompt, and a recor
   ]);
   assert.equal(h.of("chats").at(-1)?.instance, record.instance);
 
-  const broken = await setup(t, {}, {}, undefined, undefined, { "beam.openChats": { v: 1, instance: "x", chats: "nope" } });
+  const broken = await setup(t, {}, {}, undefined, { "beam.openChats": { v: 1, instance: "x", chats: "nope" } });
   await broken.ready();
   assert.deepEqual(broken.of("chats").at(-1)?.chats.map((chat) => chat.id), ["chat-1"]);
   assert.notEqual(broken.of("chats").at(-1)?.instance, "x");
 });
 
 test("a restored tab that the CLI cannot load shows the error once and leaves a plain tab", async (t) => {
-  const h = await setup(t, {}, {}, undefined, undefined, { "beam.openChats": savedTabs() });
+  const h = await setup(t, {}, {}, undefined, { "beam.openChats": savedTabs() });
   await h.controller.handle({ type: "ready", instance: "run-1", have: ["chat-2"] });
   await h.idle("chat-2");
   assert.equal(h.of("error", "chat-2").length, 0);
 });
 
 test("each restored tab gets its own model back, whichever model the CLI's process starts with", async (t) => {
-  // The CLI gives a loaded session the model of its agent process, which comes from the global `cli-config.json` and so from the last window that wrote it. Here every process starts on composer-2.5.
-  process.env.FAKE_AGENT_MODEL = "composer-2.5";
+  // The CLI gives a loaded session the model of its agent process, which comes from the global `cli-config.json` and so from the last window that wrote it. Here every process starts on composer-2.5[fast=true].
+  process.env.FAKE_AGENT_MODEL = "composer-2.5[fast=true]";
   t.after(() => delete process.env.FAKE_AGENT_MODEL);
   const tabs = savedTabs({
     chats: [
-      { id: "chat-1", sessionId: "fake-elsewhere-1", title: "Plan chat", titled: true, model: { model: "composer-2.5", values: { fast: "true" } } },
-      { id: "chat-2", sessionId: "fake-elsewhere-2", title: "Fake chat", titled: true, model: { model: "fake-model", values: { effort: "high", fast: "false" } } },
+      { id: "chat-1", sessionId: "fake-elsewhere-1", title: "Plan chat", titled: true, model: { model: "composer-2.5[fast=true]", values: {} } },
+      { id: "chat-2", sessionId: "fake-elsewhere-2", title: "Fake chat", titled: true, model: { model: "fake-model", values: {} } },
     ],
   });
-  const h = await setup(t, { model: "composer-2.5" }, {}, { model: "composer-2.5", values: { fast: "true" } }, undefined, { "beam.openChats": tabs });
+  const h = await setup(t, { model: "composer-2.5[fast=true]" }, {}, { model: "composer-2.5[fast=true]", values: {} }, { "beam.openChats": tabs });
   await h.controller.handle({ type: "ready", instance: "run-1", have: ["chat-2"] });
   await h.idle("chat-2");
   await h.controller.prompt("go on", [], "chat-2");
   await h.idle("chat-2");
   h.controller.switchChat("chat-1");
-  await waitFor(() => h.options("chat-1").startsWith("mode(mode)=agent model(model)=composer-2.5"), "the options of chat-1");
+  await waitFor(() => h.options("chat-1").startsWith("mode=agent model=composer-2.5[fast=true]"), "the options of chat-1");
   await h.idle("chat-1");
 
-  // chat-2 got its own model back, although its agent process started on composer-2.5.
-  assert.equal(h.options("chat-2"), "mode(mode)=agent model(model)=fake-model effort(thought_level)=high fast(model_config)=false");
-  assert.equal(h.options("chat-1"), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=true");
+  // chat-2 got its own model back, although its agent process started on composer-2.5[fast=true].
+  assert.equal(h.options("chat-2"), "mode=agent model=fake-model");
+  assert.equal(h.options("chat-1"), "mode=agent model=composer-2.5[fast=true]");
   // Each tab set its own model after the load, in its own agent process.
   const loaded = h.calls().filter((call) => call.method === "session/load").map((call) => call.params?.sessionId);
   assert.deepEqual(loaded.sort(), ["fake-elsewhere-1", "fake-elsewhere-2"]);
@@ -2624,8 +2455,8 @@ test("a review runs Review and Verify in two new Ask mode sessions of a process 
   assert.equal(h.of("review").at(-1)?.front, true);
   await again;
 
-  await h.controller.handle({ type: "review-model", reviewId, role: "verifier", model: "composer-2.5" });
-  assert.deepEqual(h.memory.get("beam.reviewModels"), { verifier: { model: "composer-2.5", values: {} } });
+  await h.controller.handle({ type: "review-model", reviewId, role: "verifier", model: "composer-2.5[fast=true]" });
+  assert.deepEqual(h.memory.get("beam.reviewModels"), { verifier: { model: "composer-2.5[fast=true]", values: {} } });
   assert.equal(h.memory.get("beam.lastModel"), undefined, "the chats' remembered model is not the review's");
   // The history is asked for in the same tick as the first running step, because the fake CLI ends a review within a few ms.
   const post = panel.webview.postMessage;
@@ -2657,7 +2488,7 @@ test("a review runs Review and Verify in two new Ask mode sessions of a process 
   assert.equal(pidOf(reviewer), pidOf(verifier));
   const setting = (sessionId: string, configId: string) => calls.filter((call) => call.method === "session/set_config_option" && call.params?.sessionId === sessionId && call.params?.configId === configId).map((call) => call.params?.value);
   assert.deepEqual([setting(reviewer!, "mode"), setting(verifier!, "mode")], [["ask"], ["ask"]]);
-  assert.deepEqual([setting(reviewer!, "model"), setting(verifier!, "model")], [[], ["composer-2.5"]]);
+  assert.deepEqual([setting(reviewer!, "model"), setting(verifier!, "model")], [[], ["composer-2.5[fast=true]"]]);
   assert.match(JSON.stringify(prompts[1]?.params), /\\"title\\": \\"Reviewed wrong\\"/);
   // The diff goes along as an attachment, and the thread of the chat stays as it was.
   assert.match(JSON.stringify(prompts[0]?.params), /own-a\.txt/);
@@ -2830,16 +2661,16 @@ test("Prism from the changes bar asks only for the models, which start at the ch
   await h.warm("chat-1");
   writeFileSync(path.join(h.root, "own-p.txt"), "changed\n");
   const cards = () => h.of("prism", "chat-1");
-  const chatModel = { model: "fake-model", values: { effort: "medium", fast: "false" } };
+  const chatModel = { model: "fake-model", values: {} };
 
   await h.controller.handle({ type: "prism-open", chatId: "chat-1" });
   const bar = await waitFor(() => cards().find((card) => card.state.phase === "pick" && !card.state.loading), "the models card");
   assert.ok(bar.state.phase === "pick");
   assert.deepEqual(bar.state.source, { kind: "uncommitted" });
   assert.deepEqual(bar.state.models, { reviewer: chatModel, verifier: chatModel });
-  await h.controller.handle({ type: "review-model", reviewId: bar.reviewId, role: "verifier", model: "composer-2.5" });
+  await h.controller.handle({ type: "review-model", reviewId: bar.reviewId, role: "verifier", model: "composer-2.5[fast=true]" });
   const picked = cards().at(-1)?.state;
-  assert.deepEqual(picked?.phase === "pick" && picked.models.verifier, { model: "composer-2.5", values: {} });
+  assert.deepEqual(picked?.phase === "pick" && picked.models.verifier, { model: "composer-2.5[fast=true]", values: {} });
   assert.equal(h.memory.get("beam.reviewModels"), undefined, "a card's pick is not saved");
   await h.controller.handle({ type: "review-dispose", reviewId: bar.reviewId });
 
@@ -2857,7 +2688,7 @@ test("Prism from the changes bar asks only for the models, which start at the ch
   const calls = h.calls();
   const reviewer = String(calls.find((call) => call.method === "session/prompt" && JSON.stringify(call.params).includes("What to review:"))?.params?.sessionId);
   const setting = (configId: string) => calls.filter((call) => call.method === "session/set_config_option" && call.params?.sessionId === reviewer && call.params?.configId === configId).map((call) => call.params?.value);
-  assert.deepEqual([setting("model"), setting("effort")], [["fake-model"], ["medium"]], "the review runs on the chat's model");
+  assert.deepEqual(setting("model"), ["fake-model"], "the review runs on the chat's model");
 
   // With pickModel, the card asks for the models of the named merge request; without a target it asks for everything.
   const before = cards().length;
@@ -3090,4 +2921,30 @@ test("whip steers quietly once per running job, ignores repeats, and resets when
   await h.controller.handle({ type: "whip", chatId: "chat-1" });
   await turn3;
   assert.equal(promptTexts(h.calls()).filter((text) => text.includes(WHIP_PROMPT)).length, 2);
+});
+
+test("setApiKey warns when a saved CLI login exists, and sign-out clears the saved login", async (t) => {
+  const accountFile = path.join(os.tmpdir(), `beam-account-${process.pid}-${Math.random().toString(36).slice(2)}.json`);
+  writeFileSync(accountFile, JSON.stringify({ isAuthenticated: true, userInfo: { email: "ada@example.com", firstName: "Ada", lastName: "Lovelace" } }));
+  process.env.FAKE_AGENT_ACCOUNT_FILE = accountFile;
+  t.after(() => {
+    delete process.env.FAKE_AGENT_ACCOUNT_FILE;
+    rmSync(accountFile, { force: true });
+  });
+
+  const h = await setup(t);
+  await h.ready();
+  await h.controller.setApiKey("sk-test-key");
+  assert.deepEqual(h.stub.notices.at(-1), {
+    level: "warning",
+    text: "beam: API key saved, but the Cursor CLI is signed in as ada@example.com. The saved login takes precedence over CURSOR_API_KEY until you sign out.",
+    items: ["Sign out of CLI"],
+  });
+
+  await h.controller.handle({ type: "get-account" });
+  assert.equal(h.of("account").at(-1)?.account?.email, "ada@example.com");
+
+  await h.controller.handle({ type: "sign-out" });
+  await waitFor(() => h.of("account").at(-1)?.account === null, "account cleared after sign-out");
+  assert.equal(h.stub.notices.at(-1)?.text, "beam: signed out of the Cursor CLI.");
 });

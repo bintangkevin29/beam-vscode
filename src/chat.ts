@@ -6,7 +6,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import * as vscode from "vscode";
 import type * as acp from "@agentclientprotocol/sdk";
-import { AgentExitError, AgentProcess, cliCall, isCliTooOld, MIN_CLI_VERSION, readCliAccount, readCliModelIds, readCliVersion, readSavedParameters, type AgentEvent, type CursorAskQuestionResponse, type CursorCreatePlanRequest, type CursorCreatePlanResponse } from "./acp/agent";
+import { AgentExitError, AgentProcess, cliCall, isCliTooOld, logoutCli, MIN_CLI_VERSION, readCliAccount, readCliVersion, type AgentEvent, type CursorAskQuestionResponse, type CursorCreatePlanRequest, type CursorCreatePlanResponse } from "./acp/agent";
 import { startAskServer, type AskResult, type AskServer } from "./ask-server";
 import { ChatSession, type PendingQuestion, type Session, type SubagentState } from "./chat-session";
 import { installCli, newestCli } from "./cli-install";
@@ -51,7 +51,6 @@ import {
   stripAskNote,
   stripPlanModels,
   withAskNote,
-  withPlanModels,
   todosFromToolInput,
   withMultitask,
   plansWhat,
@@ -86,14 +85,11 @@ import {
   type ChatSummary,
   type ConfigSelect,
   type ContextOption,
-  type ContextUsage,
   type ContextSource,
   type Delivery,
-  type ExecutorCatalog,
   type FileAttachment,
   type HistoryEntry,
   type InsertText,
-  type ModelCatalog,
   type QuestionInfo,
   type ReviewResult,
   type ReviewSource,
@@ -108,8 +104,7 @@ import { findShell, readShellFile } from "./background-shells";
 import { reviewText } from "./code-review";
 import { ReviewFlow, type ReviewHost } from "./review-flow";
 import { parseOpenChats, parseSavedChat, type OpenChats, type SavedChat } from "./open-chats";
-import { CATALOG_KEY, FALLBACK_OPTIONS, MODEL_MEMORY_KEY, OPTIONS_KEY, parseCatalog, parseOptions, parseRemembered, rememberedFrom, templateWithRemembered, wantedFromRemembered, type RememberedModel } from "./model-memory";
-import { executorChoices, listedSlugs, withSavedParameters } from "./models";
+import { FALLBACK_OPTIONS, MODEL_MEMORY_KEY, OPTIONS_KEY, parseOptions, parseRemembered, rememberedFrom, templateWithRemembered, wantedFromRemembered, type RememberedModel } from "./model-memory";
 import { tokenNames } from "./refs";
 import { changeFromDiff, readContent, sameContent, Snapshot, TurnReview, type Content, type FileChange } from "./review";
 import { foldersOutsideRoot, resolveAgentRoot, rootCandidates, type AgentRoot, type RootCandidate } from "./root";
@@ -117,7 +112,6 @@ import type { RecordedCommand, TerminalRecorder } from "./terminals";
 import { iconThemeRoots, loadIconTheme } from "./icon-theme";
 import { loadColorTheme } from "./theme";
 import { createdFiles, mergeToolCall } from "./tools";
-import { configDir, readUsage } from "./usage";
 import { canWorktree, createWorktree, worktreeName, worktreeRoot } from "./worktree";
 
 const EDIT_KINDS = new Set(["edit", "delete", "move"]);
@@ -230,22 +224,12 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
   private lastOptions: ConfigSelect[];
   /** Sessions from `session/new` without a prompt. The CLI lists them only in the agent process that created them, and they have nothing to load. */
   private readonly emptySessions = new Set<string>();
-  /** The slugs that the agent listed for the Task tool, and whether a message of this run has already asked for them (`PLAN_MODELS_NOTE`; one try per run). */
-  private allowed?: Set<string>;
-  private modelsAsked = false;
   /** The reviews of the turns in the panel, so their changes cards and Diff buttons keep working. Turn IDs are unique across chats. */
   private readonly reviews = new Map<string, TurnReview>();
   private readonly windows = new Map<string, TurnWindow>();
   /** Per turn: the files that another chat also touched while it ran. They only accumulate, so a card keeps its warning after a revert. */
   private readonly sharedFiles = new Map<string, Set<string>>();
   private fileList?: { root: string; at: number; entries: Promise<FileEntry[]> };
-  /** The parameters of every model (`cursor/list_available_models`). One fetch per run, because the list depends on the account and the CLI ignores the flag in variants mode. Starts as the saved catalog of the last run (`CATALOG_KEY`). */
-  private modelCatalog?: ModelCatalog;
-  private catalogStart?: Promise<void>;
-  private catalogFetched = false;
-  /** The effort levels that have a legacy model ID, for the plan card's subagent picker. Read at the first plan card, because `agent --list-models` takes a moment. */
-  private executors?: ExecutorCatalog;
-  private executorsStart?: Promise<void>;
   private lastAttention = "";
   private readonly statusItem: vscode.StatusBarItem;
   private readonly tabIcons: Record<TabState, vscode.Uri>;
@@ -263,8 +247,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
     private readonly memory: vscode.Memento,
     /** The global state, which every window shares. */
     private readonly shared: vscode.Memento,
-    /** Reads a chat's context usage from the CLI's store. Tests replace it. */
-    private readonly usageReader: typeof readUsage = readUsage,
     /** Where agent PIDs are noted for `reapOrphans`. Tests leave it out. */
     private readonly agentsFile?: string,
   ) {
@@ -286,7 +268,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
     this.commands = parseCommands(memory.get(ChatController.commandsKey));
     const savedOptions = parseOptions(memory.get(OPTIONS_KEY));
     this.lastOptions = savedOptions.length ? savedOptions : FALLBACK_OPTIONS;
-    this.modelCatalog = parseCatalog(memory.get(CATALOG_KEY));
     this.saved = parseOpenChats(memory.get(ChatController.openChatsKey), MAX_CHATS);
     this.recent = parseRecent(memory.get(ChatController.recentKey));
     this.instance = this.saved?.instance ?? randomUUID();
@@ -787,13 +768,24 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
   async setApiKey(key?: string): Promise<void> {
     key ??= await vscode.window.showInputBox({
       title: "beam: Cursor API key",
-      prompt: "beam keeps the key in VS Code's secret storage and starts the Cursor CLI with it instead of the saved login.",
+      prompt: "beam keeps the key in VS Code's secret storage and passes it to the Cursor CLI as CURSOR_API_KEY. Sign out of the CLI if a saved login takes precedence.",
       password: true,
       ignoreFocusOut: true,
       validateInput: (value) => (value.trim() ? undefined : "Enter a key, or press Escape to cancel."),
     });
     if (!key?.trim()) return;
     await this.secrets.store(ChatController.apiKeySecret, key.trim());
+    const account = await readCliAccount(resolveAgentPath(vscode.workspace.getConfiguration("beam").get<string>("agentPath")));
+    if (account) {
+      const who = account.email ?? account.name ?? "a saved account";
+      void vscode.window
+        .showWarningMessage(
+          `beam: API key saved, but the Cursor CLI is signed in as ${who}. The saved login takes precedence over CURSOR_API_KEY until you sign out.`,
+          "Sign out of CLI",
+        )
+        .then((choice) => (choice === "Sign out of CLI" ? this.signOut() : undefined));
+      return;
+    }
     void vscode.window.showInformationMessage("beam: API key saved. The agent restarts with it.");
   }
 
@@ -916,7 +908,7 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
   private async startReviewAgent(cwd: string, onEvent: (event: AgentEvent) => void): Promise<AgentProcess> {
     const agentPath = await this.readyCli();
     const apiKey = await this.secrets.get(ChatController.apiKeySecret).then(undefined, () => undefined);
-    return AgentProcess.start({ agentPath, cwd, apiKey, pidFile: this.agentsFile, coauthorCommits: this.coauthorCommits(), onEvent, requestPermission: async () => ({ outcome: { outcome: "cancelled" } }) });
+    return AgentProcess.start({ agentPath, cwd, apiKey, pidFile: this.agentsFile, onEvent, requestPermission: async () => ({ outcome: { outcome: "cancelled" } }) });
   }
 
   /** Shows the panel and opens the history popover in its header, which then asks for the list with `list-history`. */
@@ -1017,10 +1009,7 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
   dispose(): void {
     for (const flow of this.prisms.values()) flow.dispose();
     this.disposeAgents();
-    for (const chat of this.chats.values()) {
-      chat.closed = true;
-      clearInterval(chat.usageTimer);
-    }
+    for (const chat of this.chats.values()) chat.closed = true;
     this.clearReviews();
     void this.askServer?.then((server) => server.close(), () => undefined);
     this.statusItem.dispose();
@@ -1055,8 +1044,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
         this.post({ type: "multitask", on: this.multitask() }, from);
         this.postSettings(from);
         for (const flow of this.prisms.values()) if ((flow.chatId ? this.surfaceOf(flow.chatId) : (this.prismHome.get(flow.id) ?? this.sidebar)) === from) flow.resend();
-        if (this.modelCatalog) this.post({ type: "model-catalog", catalog: this.modelCatalog }, from);
-        if (this.executors) this.post({ type: "executors", executors: this.executors }, from);
         for (const chat of chats) {
           this.postState(chat);
           if (chat.usage) this.postChat(chat, { type: "usage", usage: chat.usage });
@@ -1144,10 +1131,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
         this.post({ type: "multitask", on });
         return;
       }
-      case "set-coauthor":
-        await vscode.workspace.getConfiguration("beam").update("coauthor.commits", message.commits === true, vscode.ConfigurationTarget.Global);
-        this.postSettings();
-        return;
       case "set-setting": {
         if (message.key === "doodle" || message.key === "whip") {
           await vscode.workspace.getConfiguration("beam").update(message.key, message.value === true, vscode.ConfigurationTarget.Global);
@@ -1232,6 +1215,8 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
         return this.postAccount(from);
       case "sign-in":
         return this.signIn();
+      case "sign-out":
+        return this.signOut();
       case "review-open":
         return this.openPrism(message.reviewId, message.fresh, message.saved, from.panel?.viewColumn);
       case "review-start": {
@@ -1329,11 +1314,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
     return this.memory.get(ChatController.multitaskKey) === true;
   }
 
-  /** The `beam.coauthor.commits` setting. Anything but `true` (also an unset value) removes Cursor's `Co-authored-by` trailer from the agent's commits. */
-  private coauthorCommits(): boolean {
-    return vscode.workspace.getConfiguration("beam").get<boolean>("coauthor.commits") === true;
-  }
-
   private async postAccount(to?: Surface): Promise<void> {
     this.post({ type: "account", account: await readCliAccount(resolveAgentPath(vscode.workspace.getConfiguration("beam").get<string>("agentPath"))) }, to);
   }
@@ -1343,7 +1323,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
     this.post({
       type: "settings",
       settings: {
-        coauthorCommits: this.coauthorCommits(),
         model: config.get<string>("model") ?? "",
         agentPath: config.get<string>("agentPath") ?? "",
         accentColor: config.get<string>("accentColor") ?? "",
@@ -1483,20 +1462,16 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
     // The thread shows what the CLI gets, so the pinned command is visible, and a replay of the chat reads the same.
     // A steering note goes first and the CLI runs a slash command only at the start of the prompt, so a steer keeps the plain text: the stopped turn started with the command already.
     const steering = !!kind && stopped.length > 0;
-    const asking = !steering && !this.modelsAsked && chat.options.find((option) => option.id === "mode")?.currentValue === "plan";
-    const sent = steering ? text : pinnedText(this.pinned(), withPlanModels(withMultitask(quiet ? text : withAskNote(text), this.multitask()), asking), this.commands);
-    chat.listing = stripPlanModels(sent) !== sent;
-    chat.listed = "";
-    if (chat.listing) this.modelsAsked = true;
+    const sent = steering ? text : pinnedText(this.pinned(), withMultitask(quiet ? text : withAskNote(text), this.multitask()), this.commands);
     const skills = splitSkills(sent, this.commands);
     const title = chat.titled ? undefined : titleFromMessage(splitSkills(text, this.commands).text || text);
     if (title) {
       chat.title = title;
       chat.titled = true;
       chat.leadSkills = skills.skills;
-      chat.keepTitle = chat.listing || withMultitask(text, this.multitask()) !== text;
+      chat.keepTitle = withMultitask(text, this.multitask()) !== text;
     }
-    const split = splitMultitask(stripPlanModels(skills.text));
+    const split = splitMultitask(skills.text);
     const shown = { ...split, text: stripAskNote(split.text) };
     if (!quiet) this.postChat(chat, { type: "user", text: shown.text, skills: skills.skills, ...(shown.multitask ? { multitask: true } : {}), attachments });
     chat.step = "Thinking";
@@ -1523,7 +1498,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
       // Only a prompt that is sent makes the CLI store the session, so a chat that closes first leaves its session listed as empty.
       this.emptySessions.delete(sessionId);
       this.setStatus(chat, "running");
-      chat.usageTimer = setInterval(() => void this.refreshUsage(chat, true), ChatController.usagePollMs);
       stopReason = await this.sendPrompt(chat, agent, sessionId, blocks);
       this.postChat(chat, { type: "turn-end", stopReason, ...(chat.steerCut && stopReason === "cancelled" ? { steered: true } : {}) });
     } catch (error) {
@@ -1531,11 +1505,9 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
       this.output.appendLine(`[prompt] ${describeError(error)}`);
       this.postChat(chat, this.errorFor(chat, error));
     } finally {
-      clearInterval(chat.usageTimer);
       this.resolveAllPending(chat, true);
       this.finishSubagents(chat);
       await this.finishReview(chat);
-      this.learnAllowed(chat);
       const unseen = this.endTurn(chat, stopReason, failed);
       if (stopReason === "cancelled" || failed) {
         chat.stoppedTexts = [...stopped, text].slice(-3);
@@ -1543,7 +1515,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
       }
       chat.turnFailed = failed;
       this.setStatus(chat, "idle");
-      void this.refreshUsage(chat);
       // A chat with a queued message is not finished.
       if (unseen && !chat.queued.length) this.notify(chat, "finished");
       const build = chat.buildPlan;
@@ -1571,24 +1542,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
     await this.setOption(chat, "mode", "agent");
     if (!build) return this.prompt(BUILD_PROMPT, [], chat.id, false, true);
     return this.prompt(buildSubagentPrompt(build.model), [planAttachment(build.card)], chat.id, false, true);
-  }
-
-  /** Reads the chat's context usage from the CLI's store and sends it when it changed. A failed read keeps the last value. A poll skips its read while an earlier read is still running; the read at the end of a turn never does, because it must see the final write. */
-  private async refreshUsage(chat: ChatSession, poll = false): Promise<void> {
-    const sessionId = chat.knownSessionId;
-    if (!sessionId || chat.closed || (poll && chat.usageReading)) return;
-    const read = ++chat.usageRead;
-    chat.usageReading = true;
-    let usage: ContextUsage | null;
-    try {
-      usage = await this.usageReader({ configDir: configDir(), sessionId, wasmPath: path.join(this.extensionUri.fsPath, "dist", "sql-wasm.wasm") });
-    } finally {
-      if (read === chat.usageRead) chat.usageReading = false;
-    }
-    if (!usage || read !== chat.usageRead || chat.closed || chat.knownSessionId !== sessionId) return;
-    if (JSON.stringify(usage) === JSON.stringify(chat.usage)) return;
-    chat.usage = usage;
-    this.postChat(chat, { type: "usage", usage });
   }
 
   /** Sets how the turn ended, and whether the user has not seen it. A turn that the user stopped is not news. */
@@ -1911,7 +1864,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
       args: addDirs,
       apiKey,
       pidFile: this.agentsFile,
-      coauthorCommits: this.coauthorCommits(),
       onEvent: (event) => this.onAgentEvent(event, agent, chat),
       requestPermission: (request) => this.requestPermission(request),
       extensionRequest: (method, params) => this.extensionRequest(method, params, chat),
@@ -2038,8 +1990,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
           // The CLI started a session, so an earlier "Authentication required" no longer holds.
           this.postChat(chat, { type: "signed-in" });
           this.postChats();
-          // Here, not in `startSession`: a loaded session (restored tab, history, crash recovery) needs the catalog too, or `ensureExecutors` caches an empty list.
-          this.ensureCatalog(chat);
         }
         return started;
       },
@@ -2162,7 +2112,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
     } finally {
       if (chat.replaying === sessionId) chat.replaying = undefined;
     }
-    void this.refreshUsage(chat);
     return { agent, sessionId };
   }
 
@@ -2170,73 +2119,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
   private warmUp(chat: ChatSession): void {
     if (!this.surfaceOf(chat.id).ready || chat.session || chat.closed || !this.resolveRoot()) return;
     this.ensureSession(chat).catch((error: unknown) => this.output.appendLine(`[warm-up] ${describeError(error)}`));
-  }
-
-  /**
-   * The parameters of every model, for the effort flyout of the model menu: in parameterized mode a session lists the parameters of its own model only.
-   * One fetch per run; variants mode has no such list and keeps the flat menu. A failure leaves the menu flat.
-   */
-  private ensureCatalog(chat: ChatSession): void {
-    if (this.catalogFetched || this.catalogStart) return;
-    const agent = chat.agent;
-    // The flag only matters in parameterized mode; in variants mode the effort is part of the model string.
-    if (!agent || !chat.options.some((option) => option.id === "model" && option.category === "model")) return;
-    this.catalogFetched = true;
-    this.catalogStart = agent
-      .listModels()
-      .then((models) => {
-        this.modelCatalog = Object.fromEntries(models.map((model) => [model.value, selectOptions(model.configOptions)]));
-        void this.memory.update(CATALOG_KEY, this.modelCatalog);
-        this.post({ type: "model-catalog", catalog: this.modelCatalog });
-      })
-      .catch((error: unknown) => {
-        this.output.appendLine(`[models] couldn't list the models' parameters: ${describeError(error)}`);
-        this.modelCatalog ??= {};
-      })
-      .finally(() => {
-        this.catalogStart = undefined;
-      });
-  }
-
-  /** The effort levels of each model that have a legacy model ID, which the Task tool of a subagent build needs. Read once, at the first plan card, because the call takes a moment. */
-  private ensureExecutors(): void {
-    if (this.executors || this.executorsStart) return;
-    const agentPath = resolveAgentPath(vscode.workspace.getConfiguration("beam").get<string>("agentPath"));
-    this.executorsStart = (async () => {
-      const catalog = await this.catalogOnce();
-      this.executors = this.allowedOnly(executorChoices(withSavedParameters(catalog, await readSavedParameters(configDir())), await readCliModelIds(agentPath)));
-      this.post({ type: "executors", executors: this.executors });
-    })()
-      .catch((error: unknown) => {
-        this.output.appendLine(`[models] couldn't read the CLI's model IDs, so a subagent build uses the chat's model: ${describeError(error)}`);
-        this.executors = {};
-      })
-      .finally(() => {
-        this.executorsStart = undefined;
-      });
-  }
-
-  /** The agent answered `PLAN_MODELS_NOTE` (at the plan card, or at the end of the turn if none came): the plan picker keeps the models that the reply listed. */
-  private learnAllowed(chat: ChatSession): void {
-    if (!chat.listing) return;
-    chat.listing = false;
-    this.allowed = listedSlugs(chat.listed);
-    chat.listed = "";
-    if (!this.executors) return;
-    this.executors = this.allowedOnly(this.executors);
-    this.post({ type: "executors", executors: this.executors });
-  }
-
-  /** The executors that the agent listed, or all of them while it has listed none of them (a reply that fails to list must not empty the picker). */
-  private allowedOnly(executors: ExecutorCatalog): ExecutorCatalog {
-    const kept = Object.entries(executors).filter(([, slug]) => this.allowed?.has(slug));
-    return kept.length ? Object.fromEntries(kept) : executors;
-  }
-
-  /** The catalog, waiting for an earlier fetch. Without a chat there is no process to ask, so the answer is empty. */
-  private async catalogOnce(): Promise<ModelCatalog> {
-    while (this.catalogStart) await this.catalogStart;
-    return this.modelCatalog ?? {};
   }
 
   /** With an API key, the CLI reports a rejected key only as "Failed to initialize session services". */
@@ -2319,8 +2201,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
     const { toolCallId: id, name, overview, plan, todos } = request;
     const card = { type: "plan" as const, id, name, overview, plan, todos: (todos ?? []).map(({ content, status }) => ({ content, status })) };
     this.postChat(chat, card);
-    this.learnAllowed(chat);
-    this.ensureExecutors();
     return new Promise((resolve) => {
       const first = !chat.waiting;
       chat.pendingPlans.set(id, { resolve, wants: plansWhat(name), card });
@@ -2443,6 +2323,17 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
       const active = this.activeChat();
       const message: ChatMessage = { type: "error", message: `Sign-in failed: ${describeError(error)}` };
       if (active) this.postChat(active, message);
+    }
+  }
+
+  private async signOut(): Promise<void> {
+    try {
+      await logoutCli(resolveAgentPath(vscode.workspace.getConfiguration("beam").get<string>("agentPath")));
+      void this.postAccount();
+      this.restart();
+      void vscode.window.showInformationMessage("beam: signed out of the Cursor CLI.");
+    } catch (error) {
+      void vscode.window.showErrorMessage(`beam: sign-out failed: ${describeError(error)}`);
     }
   }
 
@@ -2569,7 +2460,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
       case "agent_message_chunk":
         if (update.content.type === "text") {
           chat.reply.message(update.content.text);
-          if (chat.listing) chat.listed += update.content.text;
           this.postChat(chat, { type: "chunk", text: update.content.text });
           this.setStep(chat, "Writing the reply");
         }
@@ -2616,9 +2506,8 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
       case "plan":
         this.postChat(chat, { type: "todos", todos: planTodos(update.entries), merge: false });
         return;
-      // The CLI sends no category split, so the ring keeps the categories of the last store read. The next store read replaces these numbers.
       case "usage_update":
-        chat.usage = { used: update.used, max: update.size, categories: chat.usage?.categories ?? [] };
+        chat.usage = { used: update.used, max: update.size, categories: [] };
         this.postChat(chat, { type: "usage", usage: chat.usage });
         return;
       case "notice":
@@ -2941,7 +2830,6 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Webvie
     this.resolveAllPending(chat);
     const sessionId = chat.knownSessionId;
     if (sessionId) void rm(pasteDir(sessionId), { recursive: true, force: true }).catch(() => undefined);
-    clearInterval(chat.usageTimer);
     chat.closed = true;
     chat.agentStart = undefined;
     chat.session = undefined;

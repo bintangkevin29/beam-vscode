@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EFFORT_KEYS, EFFORT_ORDER, FAST_ENABLED, effortLabel, executorChoices, executorSlug, formatModel, modelBase, modelControls as controlsFor, listedSlugs, optionByCategory, parseModel, valueName, withSavedParameters } from "../src/models";
+import { EFFORT_KEYS, EFFORT_ORDER, FAST_ENABLED, effortLabel, executorChoices, executorSlug, formatModel, modelBase, modelControls as controlsFor, listedSlugs, optionByCategory, parseModel, valueName } from "../src/models";
 import type { ConfigSelect } from "../src/protocol";
 
 // The tests of the Fast switch run with the flag on; the flag has its own test at the end.
@@ -441,17 +441,6 @@ test("executorChoices keeps one ID for each model that has one, and leaves out t
   };
   assert.deepEqual(executorChoices(catalog, CLI_IDS), { "grok-4.7": "grok-4.7-high-fast", "grok-4.5": "cursor-grok-4.5-high" });
   assert.deepEqual(executorChoices({}, CLI_IDS), {});
-});
-
-test("withSavedParameters puts the saved levels into a catalog that holds the defaults, so executorSlug builds the saved level's ID", () => {
-  const catalog = { "grok-4.7": [...thought("reasoning_effort", "high", ["low", "high", "xhigh"]), fast("true")], "gemini-4": thought("reasoning_effort", "medium", ["medium"]) };
-  const saved = { "grok-4.7": [{ id: "reasoning_effort", value: "xhigh" }, { id: "fast", value: "false" }, { id: "nope", value: "1" }] };
-  const merged = withSavedParameters(catalog, saved);
-  assert.equal(optionByCategory(merged["grok-4.7"]!, "thought_level")?.currentValue, "xhigh");
-  assert.equal(merged["grok-4.7"]?.find((option) => option.id === "fast")?.currentValue, "false");
-  assert.deepEqual(merged["gemini-4"], catalog["gemini-4"], "a model without saved parameters keeps its own");
-  assert.equal(catalog["grok-4.7"]![0]!.currentValue, "high", "the catalog is not changed");
-  assert.equal(executorSlug("grok-4.7", merged["grok-4.7"]!, ["grok-4.7-xhigh", "grok-4.7-high-fast"]), "grok-4.7-xhigh");
 });
 
 test("listedSlugs takes the words in backticks, whole, and nothing else", () => {

@@ -33,7 +33,7 @@ export function activate(context: vscode.ExtensionContext): { chat: ChatControll
   // A SIGKILL of the extension host skips `dispose`, and the agent process then runs on, a review included. Stop what an earlier run left.
   const agentsFile = path.join(context.globalStorageUri.fsPath, "agents.txt");
   void reapOrphans(agentsFile).then((pids) => pids.length && output.appendLine(`[agent] stopped ${pids.length} agent process(es) that an earlier run left: ${pids.join(", ")}`), () => undefined);
-  const chat = new ChatController(context.extensionUri, output, context.secrets, terminals, context.workspaceState, context.globalState, undefined, agentsFile);
+  const chat = new ChatController(context.extensionUri, output, context.secrets, terminals, context.workspaceState, context.globalState, agentsFile);
 
   context.subscriptions.push(
     output,
@@ -83,7 +83,6 @@ export function activate(context: vscode.ExtensionContext): { chat: ChatControll
     vscode.workspace.onDidChangeConfiguration((event) => {
       // A restart closes every chat, and these settings reach only agent processes and sessions that start later or update the webview live.
       if (
-        event.affectsConfiguration("beam.coauthor") ||
         event.affectsConfiguration("beam.model") ||
         event.affectsConfiguration("beam.accentColor") ||
         event.affectsConfiguration("beam.doodle") ||

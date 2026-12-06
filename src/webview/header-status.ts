@@ -57,8 +57,9 @@ export function rootName(root: RootInfo | null): string {
   return root ? (root.path.split(/[\\/]/).filter(Boolean).pop() ?? root.path) : "";
 }
 
-export function credentialsLabel(apiKey: boolean): string {
-  return apiKey ? "Using the API key from beam" : "Using the saved Cursor login";
+export function credentialsLabel(apiKey: boolean, hasSavedLogin = false): string {
+  if (apiKey && hasSavedLogin) return "Saved Cursor login overrides beam's API key — sign out of the CLI to use CURSOR_API_KEY";
+  return apiKey ? "Using CURSOR_API_KEY from beam" : "Using the saved Cursor login";
 }
 
 export function atCap(chatCount: number): boolean {

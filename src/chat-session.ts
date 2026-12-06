@@ -61,7 +61,7 @@ export class ChatSession {
   titled = false;
   /** The skills that led the first message, which named the chat. A CLI title that starts with one of them is dropped. */
   leadSkills: string[] = [];
-  /** The first message carried a note of beam (`PLAN_MODELS_NOTE`, `MULTITASK_NOTE`), and the CLI names a chat from the whole prompt, so a CLI title is dropped. */
+  /** The first message carried a note of beam (`MULTITASK_NOTE`), and the CLI names a chat from the whole prompt, so a CLI title is dropped. */
   keepTitle = false;
   status: ChatStatus = "idle";
   options: ConfigSelect[] = [];
@@ -130,14 +130,8 @@ export class ChatSession {
   /** How the last turn ended, or a restored chat. */
   outcome?: string;
   unread = false;
-  /** The context usage that the webview shows. It stays when a later read fails, so the ring does not flicker. */
+  /** The context usage that the webview shows, from ACP `usage_update` notifications. */
   usage?: ContextUsage;
-  /** Counts the reads of `usage`, so a slow older read cannot replace a newer one. */
-  usageRead = 0;
-  /** A read of `usage` is running, so the poll starts no second one. */
-  usageReading = false;
-  /** Reads `usage` while a turn runs, because the CLI updates its store after each step. */
-  usageTimer?: NodeJS.Timeout;
   closed = false;
   /** A git worktree that this chat works in, instead of the agent root of the window. */
   root?: AgentRoot;
@@ -147,9 +141,6 @@ export class ChatSession {
   queued: Array<{ id: number; text: string; attachments: Attachment[]; delivery: Delivery; quiet?: boolean }> = [];
   /** The running job already sent the hidden whip steer once; later whips stay visual until the job finishes. */
   whipped = false;
-  /** The running turn's message got `PLAN_MODELS_NOTE`, so its reply text (`listed`) holds the Task tool's allowed models until `learnAllowed` reads it. */
-  listing = false;
-  listed = "";
   /** The messages of the turns that the user stopped, oldest first, while no turn has ended in another way. The next message repeats them, because the CLI can drop the message of a turn that it stopped early. */
   stoppedTexts: string[] = [];
   /** The attachment blocks of those turns (pastes stay in `pasteDir`), sent again with the next message. */

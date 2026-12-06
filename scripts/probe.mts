@@ -11,13 +11,11 @@ import { promptBlocks, splitReplayedPrompt } from "../src/context";
 import { Snapshot, TurnReview } from "../src/review";
 import { resolveAgentRoot } from "../src/root";
 import { createdFiles, mergeToolCall } from "../src/tools";
-import { configDir as cliConfigDir, readUsage, storePath } from "../src/usage";
 import { PROBLEMS_URI, type Attachment, type ToolInfo } from "../src/protocol";
 
 const MONOREPO = path.resolve(process.env.BEAM_TEST_MONOREPO ?? path.resolve(process.cwd(), "../monorepo"));
 const APP = path.join(MONOREPO, process.env.BEAM_TEST_APP ?? "apps/web");
 const OUTPUT_DIR = path.resolve(process.cwd(), "probe-output");
-const SQL_WASM = path.resolve(process.cwd(), "node_modules/sql.js/dist/sql-wasm.wasm");
 const PROMPT_TIMEOUT_MS = 240_000;
 
 type PermissionPolicy = (request: acp.RequestPermissionRequest) => "allow" | "reject";
@@ -76,11 +74,6 @@ if (summarizeLog) {
   const main = saved.find((event) => event.kind === "update")?.notification.sessionId as string | undefined;
   console.log(`\n== Summary of the saved log ${summarizeLog}.jsonl (main session ${main}) ==`);
   if (main) summarize(summarizeLog, main);
-  process.exit(0);
-}
-
-if (only?.includes("usage-read")) {
-  await probeUsageRead();
   process.exit(0);
 }
 
@@ -273,7 +266,6 @@ if (!only || only.includes("context")) await probeContext();
 if (only?.includes("concurrent")) await probeConcurrent();
 if (only?.includes("parameterized")) await probeParameterized();
 if (only?.includes("effort")) await probeEffort();
-if (only?.includes("usage")) await probeUsage();
 if (only?.includes("isolation")) await probeIsolation();
 if (only?.includes("ask-question")) await probeAskQuestion();
 if (only?.includes("ask-tool")) await probeAskTool();
@@ -1029,122 +1021,6 @@ async function probeParameterized() {
   }
 }
 
-
-/** No prompts. Reads the context usage of the stored ACP sessions of one agent root (`--root=<path>`, default the test monorepo; `meta.json` of each session names its folder) with `src/usage.ts`, as beam does after a turn. */
-async function probeUsageRead() {
-  const root = path.resolve(process.argv.find((arg) => arg.startsWith("--root="))?.slice("--root=".length) ?? MONOREPO);
-  const config = cliConfigDir();
-  const dir = path.join(config, "acp-sessions");
-  console.log(`\n== Scenario: usage-read (no prompts; sessions with cwd ${root} in ${dir}) ==`);
-  if (!existsSync(dir)) return console.log("no acp-sessions folder");
-  const ids = readdirSync(dir).filter((id) => {
-    try {
-      return (JSON.parse(readFileSync(path.join(dir, id, "meta.json"), "utf8")) as { cwd?: string }).cwd === root;
-    } catch {
-      return false;
-    }
-  });
-  let read = 0;
-  let walBacked = 0;
-  const missing: string[] = [];
-  for (const sessionId of ids) {
-    const file = storePath(config, sessionId);
-    if (!existsSync(file)) {
-      missing.push(sessionId);
-      continue;
-    }
-    if (existsSync(`${file}-wal`)) walBacked++;
-    const usage = await readUsage({ configDir: config, sessionId, wasmPath: SQL_WASM });
-    if (!usage) {
-      console.log(`${sessionId}: could not be read`);
-      continue;
-    }
-    read++;
-    if (read <= 5) console.log(`${sessionId.slice(0, 8)}: ${usage.used} of ${usage.max} (${Math.round((usage.used / usage.max) * 100)}%) ${usage.categories.map((category) => `${category.id}=${category.tokens}`).join(" ")}`);
-  }
-  console.log(`${ids.length} sessions: ${read} read, ${missing.length} without a store (never had a prompt), ${walBacked} with a WAL next to the store`);
-}
-
-/**
- * Two short prompts, with a model that is cheap (`--model`, default composer-2.5[fast=true]). It runs only with `CURSOR_CONFIG_DIR` set to a fresh temp folder, which also shows whether the CLI keeps `chats/` there.
- * It prints a timeline of the store's usage next to the turn's events, so one can see whether the CLI writes the usage during a turn or only at its end, and how long after the prompt's response it is readable.
- */
-async function probeUsage() {
-  const config = tempConfigDir("usage");
-  if (!config) return;
-  currentScenario = "usage";
-  writeFileSync(path.join(OUTPUT_DIR, "usage.jsonl"), "");
-  const repo = mkdtempSync(path.join(os.tmpdir(), "beam-usage-"));
-  execFileSync("git", ["init", "-q"], { cwd: repo });
-  writeFileSync(path.join(repo, "AGENTS.md"), "# Probe\n\nAnswer briefly.\n");
-  writeFileSync(path.join(repo, "notes.txt"), "The notes codeword is PERIWINKLE-4.\n");
-  console.log(`\n== Scenario: usage (one agent process in ${repo}; CURSOR_CONFIG_DIR is a temp folder) ==`);
-  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-  const timeline: Array<{ t: number; what: string }> = [];
-  let zero = Date.now();
-  const mark = (what: string) => timeline.push({ t: Date.now() - zero, what });
-  tap = (event) => {
-    if (event.kind !== "update") return;
-    const update = (event.notification as Record<string, any>).update;
-    if (update.sessionUpdate === "tool_call") mark(`tool_call ${update.title ?? ""}`);
-    else if (update.sessionUpdate === "tool_call_update" && update.status === "completed") mark(`tool completed ${update.toolCallId}`);
-    else if (update.sessionUpdate === "agent_message_chunk" && !timeline.some((entry) => entry.what === "first message chunk")) mark("first message chunk");
-  };
-  const proc = await AgentProcess.start({ agentPath: "agent", cwd: repo, clientCapabilities: PARAMETERIZED_CAPABILITIES, onEvent: log, requestPermission: async () => ({ outcome: { outcome: "cancelled" } }) });
-  try {
-    const session = await proc.newSession(repo);
-    await selectModel(proc, session, model ?? "composer-2.5[fast=true]");
-    const { sessionId } = session;
-    const file = storePath(config, sessionId);
-    console.log(`store path: ${file}`);
-    console.log(`store exists after session/new: ${existsSync(file)} (the session's folder exists: ${existsSync(path.dirname(file))})`);
-    console.log(`the real ~/.cursor has this session: ${existsSync(storePath(path.join(os.homedir(), ".cursor"), sessionId))}`);
-
-    let last = "";
-    const source = { configDir: config, sessionId, wasmPath: SQL_WASM };
-    const sample = async (label?: string) => {
-      const usage = await readUsage(source);
-      const text = usage ? `${usage.used}/${usage.max} [${usage.categories.map((category) => `${category.id}=${category.tokens}`).join(" ")}]` : "unreadable or no store";
-      if (text !== last || label) mark(`${label ?? "store changed"}: ${text}`);
-      last = text;
-      return usage;
-    };
-    const turn = async (prompt: string) => {
-      zero = Date.now();
-      timeline.length = 0;
-      last = "";
-      mark("prompt sent");
-      let polling = true;
-      const poller = (async () => {
-        while (polling) {
-          await sample();
-          await sleep(120);
-        }
-      })();
-      const response = await proc.prompt(sessionId, [{ type: "text", text: prompt }]);
-      mark(`prompt response (${response.stopReason})`);
-      polling = false;
-      await poller;
-      for (const wait of [0, 300, 1500]) {
-        await sleep(wait);
-        await sample(`read ${wait} ms after the response`);
-      }
-      for (const entry of timeline) console.log(`  +${String(entry.t).padStart(6)} ms  ${entry.what}`);
-    };
-    console.log("\n-- turn 1: tools --");
-    await turn("Probe for a tooling test. Use your file tools, not the shell: list the folder, read notes.txt, then reply with one short sentence.");
-    console.log("\n-- turn 2: no tools --");
-    await turn("Reply with the single word ok. Do not use any tools.");
-    const files = readdirSync(path.dirname(file)).sort();
-    console.log(`\nfiles of the session folder: ${files.join(", ")}`);
-  } finally {
-    tap = undefined;
-    proc.dispose();
-    console.log(`\nfiles in the temp CURSOR_CONFIG_DIR afterwards: ${readdirSync(config).join(", ") || "none"}`);
-    rmSync(repo, { recursive: true, force: true });
-  }
-}
-
 /**
  * Needs `--only=ask-question` and a fresh temp CURSOR_CONFIG_DIR (it sets the model). Sends up to 5 tiny prompts in one agent process: a single-choice question in each of the modes agent, ask and plan,
  * a question that allows several answers, and a task that is open to interpretation. The client answers `cursor/ask_question` and logs the request, and counts the permission prompts of the CLI's fallback.
@@ -1628,16 +1504,6 @@ async function probeSubagentModel() {
   try {
     const session = await proc.newSession(repo);
     await selectModel(proc, session, model ?? "composer-2.5[fast=true]");
-    try {
-      const models = await proc.listModels();
-      console.log(`\n-- cursor/list_available_models: ${models.length} models; first: ${models.slice(0, 3).map((entry) => entry.value).join(", ")}`);
-      const withEffort = models.filter((entry) => entry.configOptions.some((option) => option.category === "thought_level"));
-      console.log(`   models with a thought_level option: ${withEffort.length}; ids in a configOptions entry: ${withEffort[0]?.configOptions.map((option) => `${option.id}(${option.category ?? "-"})`).join(", ") ?? "none"}`);
-      const own = models.find((entry) => entry.value === (session.configOptions as any[]).find((option) => option.id === "model")?.currentValue);
-      console.log(`   the chat's own model in the list: ${own ? compactOptions(own.configOptions as any[]) : "missing"}`);
-    } catch (error) {
-      console.log(`\n-- cursor/list_available_models FAILED: ${(error as Error).message}`);
-    }
 
     // The three prompts: with the ID, with the ID of another model, and without one, which is the baseline that the chat's model reaches the subagent.
     const runs = [

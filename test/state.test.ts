@@ -236,12 +236,10 @@ test("a state message sets the status and options of its own chat", () => {
 });
 
 test("a settings message replaces the values and an equal one keeps the state", () => {
-  assert.equal(initialState.settings.coauthorCommits, false);
   assert.equal(initialState.settings.doodle, true);
   assert.equal(initialState.settings.whip, true);
-  const next = { coauthorCommits: true, model: "", agentPath: "agent", accentColor: "", doodle: false, whip: false };
+  const next = { model: "", agentPath: "agent", accentColor: "", doodle: false, whip: false };
   const on = reduce(initialState, [{ type: "settings", settings: next }]);
-  assert.equal(on.settings.coauthorCommits, true);
   assert.equal(on.settings.doodle, false);
   assert.equal(on.settings.whip, false);
   assert.equal(reduce(on, [{ type: "settings", settings: { ...next } }]), on);

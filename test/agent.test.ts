@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { AgentExitError, AgentProcess, cliCall, isCliTooOld, parseCliAccount, readCliVersion, readSavedParameters, withoutCoauthorTrailer, type AgentEvent, type AgentOptions } from "../src/acp/agent";
+import { AgentExitError, AgentProcess, cliCall, isCliTooOld, parseCliAccount, readCliVersion, type AgentEvent, type AgentOptions } from "../src/acp/agent";
 
 test("cliCall goes through cmd.exe on Windows and quotes only what needs it", () => {
   const env = { NODE_USE_SYSTEM_CA: "1" };
@@ -59,33 +58,6 @@ test("the version check reads `agent --version` and refuses only a dated version
   assert.equal(isCliTooOld("1.2.3"), false);
 });
 
-test("withoutCoauthorTrailer appends the git config after the entries that the environment holds, and git drops the trailer with it", () => {
-  const env = withoutCoauthorTrailer({ GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "user.name", GIT_CONFIG_VALUE_0: "x", KEEP: "1" });
-  assert.equal(env.KEEP, "1");
-  assert.equal(env.GIT_CONFIG_COUNT, "3");
-  assert.equal(env.GIT_CONFIG_KEY_0, "user.name");
-  assert.equal(env.GIT_CONFIG_KEY_1, "trailer.beam-coauthor.key");
-  assert.equal(env.GIT_CONFIG_VALUE_2, "doNothing");
-  assert.equal(withoutCoauthorTrailer({}).GIT_CONFIG_COUNT, "2");
-  // A test run inside a beam agent inherits beam's own GIT_CONFIG_* (which already drops the trailer), so the baseline must not.
-  const base = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_CONFIG_")));
-  const git = (extra: NodeJS.ProcessEnv, trailer: string) =>
-    execFileSync("git", ["interpret-trailers", "--trailer", trailer], { input: "msg\n", encoding: "utf8", env: { ...base, ...extra } });
-  const cursor = "Co-authored-by: Cursor <cursoragent@cursor.com>";
-  assert.match(git({}, cursor), /Co-authored-by/);
-  assert.doesNotMatch(git(withoutCoauthorTrailer({}), cursor), /Co-authored-by/);
-  assert.match(git(withoutCoauthorTrailer({}), "Signed-off-by: a <a@a>"), /Signed-off-by/);
-});
-
-test("readSavedParameters reads `modelParameters` of cli-config.json and gives an empty answer for a missing or broken file", async () => {
-  const dir = mkdtempSync(path.join(folder, "cfg-"));
-  assert.deepEqual(await readSavedParameters(dir), {});
-  writeFileSync(path.join(dir, "cli-config.json"), JSON.stringify({ modelParameters: { "claude-opus-5-5": [{ id: "effort", value: "max" }, { id: "x" }, 3], "gpt-5-mini": [], bad: "no" } }));
-  assert.deepEqual(await readSavedParameters(dir), { "claude-opus-5-5": [{ id: "effort", value: "max" }], "gpt-5-mini": [], bad: [] });
-  writeFileSync(path.join(dir, "cli-config.json"), "{ not json");
-  assert.deepEqual(await readSavedParameters(dir), {});
-});
-
 test("a prompt fails with the exit code when the CLI exits during the turn", async () => {
   const { agent: starting, events, exited } = start();
   const agent = await starting;
@@ -109,43 +81,31 @@ const summary = (options: unknown) => selects(options).map((option) => `${option
 const textOf = (events: AgentEvent[], sessionId: string) =>
   events.flatMap((event) => (event.kind === "update" && event.notification.sessionId === sessionId && event.notification.update.sessionUpdate === "agent_message_chunk" && event.notification.update.content.type === "text" ? [event.notification.update.content.text] : [])).join("");
 
-test("the parameterized model picker lists plain model names and adds the parameters of the selected model", async () => {
+test("default capabilities use the standard flat model list without undocumented _meta flags", async () => {
   const { agent: starting } = start();
   const agent = await starting;
   const { sessionId, configOptions } = await agent.newSession(folder);
-  assert.equal(summary(configOptions), "mode(mode)=agent model(model)=fake-model effort(thought_level)=medium fast(model_config)=false");
-  assert.deepEqual(selects(configOptions)[1]?.options.map((option) => option.value), ["fake-model", "composer-2.5"]);
+  assert.equal(summary(configOptions), "mode=agent model=fake-model");
+  assert.deepEqual(selects(configOptions)[1]?.options.map((option) => option.value), ["fake-model", "composer-2.5[fast=true]"]);
 
-  const composer = await agent.setConfigOption(sessionId, "model", "composer-2.5");
-  assert.equal(summary(composer.configOptions), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=false");
-  const fast = await agent.setConfigOption(sessionId, "fast", "true");
-  assert.equal(summary(fast.configOptions), "mode(mode)=agent model(model)=composer-2.5 fast(model_config)=true");
+  const composer = await agent.setConfigOption(sessionId, "model", "composer-2.5[fast=true]");
+  assert.equal(summary(composer.configOptions), "mode=agent model=composer-2.5[fast=true]");
   const back = await agent.setConfigOption(sessionId, "model", "fake-model");
-  assert.equal(summary(back.configOptions), "mode(mode)=agent model(model)=fake-model effort(thought_level)=medium fast(model_config)=false");
+  assert.equal(summary(back.configOptions), "mode=agent model=fake-model");
   agent.dispose();
 });
 
-test("the CLI rejects an unlisted model, an unlisted value and a parameter that the model doesn't have, with -32602", async () => {
+test("the CLI rejects an unlisted model and an unknown option with -32602", async () => {
   const { agent: starting } = start();
   const agent = await starting;
   const { sessionId } = await agent.newSession(folder);
-  await agent.setConfigOption(sessionId, "model", "composer-2.5");
-  for (const [id, value] of [["model", "composer-2.5[fast=true]"], ["fast", "maybe"], ["effort", "high"]] as const) {
+  for (const [id, value] of [["model", "composer-2.5"], ["fast", "true"], ["effort", "high"]] as const) {
     await assert.rejects(agent.setConfigOption(sessionId, id, value), { code: -32602 });
   }
   agent.dispose();
 });
 
-test("without the parameterized flag, the model list is the old flat list", async () => {
-  const { agent: starting } = start({ clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } });
-  const agent = await starting;
-  const { configOptions } = await agent.newSession(folder);
-  assert.equal(summary(configOptions), "mode=agent model=fake-model");
-  assert.deepEqual(selects(configOptions)[1]?.options.map((option) => option.value), ["fake-model", "composer-2.5[fast=true]"]);
-  agent.dispose();
-});
-
-test("one process keeps the mode per session and the model and its parameters for all sessions", async () => {
+test("one process keeps the mode per session and the model for all sessions", async () => {
   const { agent: starting } = start();
   const agent = await starting;
   const a = await agent.newSession(folder);
@@ -153,20 +113,11 @@ test("one process keeps the mode per session and the model and its parameters fo
   assert.notEqual(a.sessionId, b.sessionId);
 
   await agent.setConfigOption(a.sessionId, "mode", "plan");
-  await agent.setConfigOption(a.sessionId, "effort", "high");
-  await agent.setConfigOption(a.sessionId, "fast", "true");
-  // A call that sets the current mode again reads the options of the other session.
-  const read = await agent.setConfigOption(b.sessionId, "mode", "agent");
-  assert.equal(summary(read.configOptions), "mode(mode)=agent model(model)=fake-model effort(thought_level)=high fast(model_config)=true");
+  await agent.setConfigOption(b.sessionId, "model", "composer-2.5[fast=true]");
   const created = await agent.newSession(folder);
-  assert.equal(summary(created.configOptions), "mode(mode)=agent model(model)=fake-model effort(thought_level)=high fast(model_config)=true");
+  assert.equal(summary(created.configOptions), "mode=agent model=composer-2.5[fast=true]");
   const aAgain = await agent.setConfigOption(a.sessionId, "mode", "plan");
-  assert.equal(summary(aAgain.configOptions), "mode(mode)=plan model(model)=fake-model effort(thought_level)=high fast(model_config)=true");
-
-  // A model change resets the parameters to the defaults of the new model, for every session.
-  await agent.setConfigOption(b.sessionId, "model", "composer-2.5");
-  const afterModel = await agent.setConfigOption(a.sessionId, "mode", "plan");
-  assert.equal(summary(afterModel.configOptions), "mode(mode)=plan model(model)=composer-2.5 fast(model_config)=false");
+  assert.equal(summary(aAgain.configOptions), "mode=plan model=composer-2.5[fast=true]");
   agent.dispose();
 });
 

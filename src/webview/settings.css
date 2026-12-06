@@ -135,6 +135,10 @@ button.setting:focus-visible {
   white-space: pre-line;
 }
 
+.setting-warn {
+  color: var(--beam-amber);
+}
+
 .setting-field .setting-control {
   flex: 0 1 220px;
 }

@@ -1,6 +1,5 @@
 import { execFile, spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { Readable, Writable } from "node:stream";
 import { promisify } from "node:util";
 import * as acp from "@agentclientprotocol/sdk";
@@ -59,29 +58,11 @@ export type AgentEvent =
   | { kind: "stderr"; text: string }
   | { kind: "exit"; code: number | null; signal: NodeJS.Signals | null };
 
-/**
- * The environment with git config that drops the `Co-authored-by` trailer which the agent puts on its commits (`git commit --trailer`). With `ifMissing=doNothing`, git adds that trailer only when the message has one already.
- * It appends to the config that the environment holds.
- */
-export function withoutCoauthorTrailer(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const n = Number(env.GIT_CONFIG_COUNT) || 0;
-  return {
-    ...env,
-    GIT_CONFIG_COUNT: String(n + 2),
-    [`GIT_CONFIG_KEY_${n}`]: "trailer.beam-coauthor.key",
-    [`GIT_CONFIG_VALUE_${n}`]: "Co-authored-by",
-    [`GIT_CONFIG_KEY_${n + 1}`]: "trailer.beam-coauthor.ifMissing",
-    [`GIT_CONFIG_VALUE_${n + 1}`]: "doNothing",
-  };
-}
-
 export interface AgentOptions {
   agentPath: string;
-  /** `false` removes Cursor's `Co-authored-by` trailer from the agent's commits (`withoutCoauthorTrailer`). Unset leaves the environment alone. */
-  coauthorCommits?: boolean;
   /** Global CLI flags placed before the `acp` subcommand, e.g. `--add-dir`. */
   args?: string[];
-  /** Passed as `CURSOR_API_KEY` so it never shows up in the process list. The saved CLI login is not used while a key is set. */
+  /** Passed as `CURSOR_API_KEY` so it never shows up in the process list. Used by the CLI when no saved login takes precedence. */
   apiKey?: string;
   cwd?: string;
   /** The file where the process's PID is noted, so a later run can stop it if the extension host dies without `dispose` (`src/orphans.ts`). */
@@ -128,8 +109,6 @@ const DEFAULT_CAPABILITIES: acp.ClientCapabilities = {
   terminal: false,
   // The CLI sends `notice` and `compaction_*` updates only when the client advertises them (ACP schema). UNVERIFIED that the CLI does.
   session: { notices: {}, compaction: {} },
-  // Both flags are missing from Cursor's ACP docs. `parameterizedModelPicker` makes `model` list plain model names and adds one option for each parameter of the selected model, such as the effort level.
-  _meta: { subagents: true, parameterizedModelPicker: true },
 };
 
 export class AgentProcess {
@@ -146,12 +125,8 @@ export class AgentProcess {
 
   private constructor(private readonly options: AgentOptions) {
     this.timeouts = { ...TIMEOUTS, ...options.timeouts };
-    const env = options.coauthorCommits === false ? withoutCoauthorTrailer(process.env) : { ...process.env };
-    if (options.apiKey) {
-      env.CURSOR_API_KEY = options.apiKey;
-      // With the default store, the CLI prefers a saved login over the key, and once it does use the key it saves the key's tokens over that login.
-      env.AGENT_CLI_CREDENTIAL_STORE = "memory";
-    }
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    if (options.apiKey) env.CURSOR_API_KEY = options.apiKey;
 
     const call = cliCall(options.agentPath, [...(options.args ?? []), "acp"]);
     this.child = spawn(call.file, call.args, {
@@ -231,12 +206,6 @@ export class AgentProcess {
 
   setConfigOption(sessionId: string, configId: string, value: string): Promise<acp.SetSessionConfigOptionResponse> {
     return this.connection.agent.request(acp.methods.agent.session.setConfigOption, { sessionId, configId, value });
-  }
-
-  /** `cursor/list_available_models`: the parameters of every model, which only the selected model lists in its session options. Not in Cursor's docs. */
-  async listModels(): Promise<Array<{ value: string; name: string; configOptions: acp.SessionConfigOption[] }>> {
-    const answer = await this.connection.agent.request<{ models?: Array<{ value: string; name: string; configOptions?: acp.SessionConfigOption[] }> }>("cursor/list_available_models", {});
-    return (answer.models ?? []).flatMap((model) => (model.value ? [{ value: model.value, name: model.name ?? model.value, configOptions: model.configOptions ?? [] }] : []));
   }
 
   async authenticate(methodId: string): Promise<void> {
@@ -373,6 +342,12 @@ export async function readCliAccount(agentPath: string): Promise<Account | null>
   }
 }
 
+/** Signs out of the Cursor CLI's saved login (`<agentPath> logout`), so `CURSOR_API_KEY` is not overridden by it. */
+export async function logoutCli(agentPath: string): Promise<void> {
+  const call = cliCall(agentPath, ["logout"]);
+  await promisify(execFile)(call.file, call.args, { timeout: 15_000, shell: call.shell, env: { ...process.env, ...call.env } });
+}
+
 export function parseCliAccount(stdout: string): Account | null {
   try {
     const { isAuthenticated, userInfo } = JSON.parse(stdout) as { isAuthenticated?: boolean; userInfo?: { email?: string; firstName?: string; lastName?: string; teamName?: string } };
@@ -381,31 +356,6 @@ export function parseCliAccount(stdout: string): Account | null {
     return { email: userInfo.email, name: name || undefined, team: userInfo.teamName };
   } catch {
     return null;
-  }
-}
-
-/** The legacy model IDs of `<agentPath> --list-models`, such as `claude-opus-5-5-high` and `composer-2.5-fast`: one line each, `<id> - <name>`. The Task tool resolves these IDs, and the parameterized picker's plain names carry no effort. */
-export async function readCliModelIds(agentPath: string): Promise<string[]> {
-  const call = cliCall(agentPath, ["--list-models"]);
-  const { stdout } = await promisify(execFile)(call.file, call.args, { timeout: 30_000, shell: call.shell, env: { ...process.env, ...call.env } });
-  return stdout
-    .split("\n")
-    .map((line) => /^([^\s]+)\s+-\s+/.exec(line)?.[1])
-    .filter((id): id is string => id !== undefined);
-}
-
-/** `modelParameters` of the CLI's `cli-config.json`: the parameters that each model was last used with. Empty when the file is missing or unreadable. */
-export async function readSavedParameters(configDir: string): Promise<Record<string, Array<{ id: string; value: string }>>> {
-  try {
-    const config = JSON.parse(await readFile(path.join(configDir, "cli-config.json"), "utf8")) as { modelParameters?: Record<string, unknown> };
-    return Object.fromEntries(
-      Object.entries(config.modelParameters ?? {}).map(([model, entries]) => [
-        model,
-        Array.isArray(entries) ? entries.filter((entry): entry is { id: string; value: string } => typeof entry?.id === "string" && typeof entry?.value === "string") : [],
-      ]),
-    );
-  } catch {
-    return {};
   }
 }
 

@@ -88,8 +88,6 @@ export interface HistoryEntry {
 
 /** The values of the settings screen. They live in the VS Code settings, so the Settings UI and the screen show the same ones. */
 export interface Settings {
-  /** `beam.coauthor.commits`. Off removes Cursor's `Co-authored-by` trailer from the agent's commits. */
-  coauthorCommits: boolean;
   /** `beam.model`. Empty means the model that the CLI saved. */
   model: string;
   /** `beam.agentPath`. */
@@ -483,9 +481,7 @@ export type ToExtension =
   | { type: "set-pinned"; names: string[] }
   /** Multitask on or off. While on, beam adds a note to each message that tells the agent to split the work into parallel subagents. Kept for the workspace. */
   | { type: "set-multitask"; on: boolean }
-  /** Writes `beam.coauthor.commits` (user settings). It reaches agent processes that start afterwards, so open chats keep their value until they restart. The answer is a `settings` message. */
-  | { type: "set-coauthor"; commits: boolean }
-  /** Asks who the saved Cursor login is. The answer is an `account` message. Not sent while beam uses an API key: `agent status` knows only the saved login. */
+  /** Asks who the saved Cursor login is. The answer is an `account` message. Also sent with an API key so Settings can warn when a saved login overrides `CURSOR_API_KEY`. */
   | { type: "get-account" }
   /** Writes `beam.model` (new chats pick it up), `beam.agentPath` (restarts beam, which closes every chat), `beam.accentColor`, `beam.doodle` or `beam.whip` in the user settings. An empty string resets string settings. The answer is a `settings` message. */
   | { type: "set-setting"; key: "model" | "agentPath" | "accentColor"; value: string }
@@ -516,6 +512,8 @@ export type ToExtension =
   /** The user's answer to a `question` card. `answers` is set only with `outcome: "answered"`. */
   | { type: "answer-question"; chatId: string; id: string; outcome: Exclude<QuestionOutcome, "cancelled">; answers?: QuestionAnswer[] }
   | { type: "sign-in" }
+  /** Signs out of the Cursor CLI's saved login (`agent logout`) and restarts beam. */
+  | { type: "sign-out" }
   | { type: "set-api-key" }
   | { type: "clear-api-key" }
   | { type: "insert-code"; code: string }
@@ -620,7 +618,7 @@ export type ToWebview =
   | { type: "pinned"; names: string[] }
   /** Multitask on or off. Sent on `ready` and after each `set-multitask`. */
   | { type: "multitask"; on: boolean }
-  /** The settings screen's values. Sent on `ready`, after each `set-coauthor` and `set-setting`, and when the user changes a `beam.coauthor.*` or `beam.model` setting in VS Code. */
+  /** The settings screen's values. Sent on `ready`, after each `set-setting`, and when the user changes a `beam.*` setting in VS Code. */
   | { type: "settings"; settings: Settings }
   /** The saved login's user, or null when nobody is logged in. Sent after `get-account` and after a sign-in. */
   | { type: "account"; account: Account | null }

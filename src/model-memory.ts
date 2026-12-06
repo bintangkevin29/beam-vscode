@@ -1,21 +1,11 @@
 import { isModelOption } from "./chats";
-import type { ConfigSelect, ModelCatalog } from "./protocol";
+import type { ConfigSelect } from "./protocol";
 
 /** The key in the workspace state. */
 export const MODEL_MEMORY_KEY = "beam.lastModel";
 
 /** The key of the last option list that a session returned, so a new window shows the pickers before its session exists. */
 export const OPTIONS_KEY = "beam.lastOptions";
-
-/** The key of the last model catalog (`cursor/list_available_models`), so the effort flyout works before the run's first fetch. */
-export const CATALOG_KEY = "beam.modelCatalog";
-
-/** Reads the saved catalog. A model whose entry is not an array is dropped, and so is each option of the wrong shape. */
-export function parseCatalog(raw: unknown): ModelCatalog | undefined {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
-  const entries = Object.entries(raw as Record<string, unknown>).filter(([, options]) => Array.isArray(options));
-  return entries.length ? Object.fromEntries(entries.map(([model, options]) => [model, parseOptions(options)])) : undefined;
-}
 
 /** What the pickers show in a workspace that has no saved list: the modes that ACP has (fixed) and a model row that the first session fills. */
 export const FALLBACK_OPTIONS: ConfigSelect[] = [

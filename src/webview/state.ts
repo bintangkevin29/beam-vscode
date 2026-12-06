@@ -102,7 +102,7 @@ export type Action = ToWebview | { type: "local-switch"; chatId: string } | { ty
 
 const emptyChat: ChatState = { status: "idle", options: [], items: [], nextKey: 1, queue: [] };
 
-export const initialState: AppState = { instance: "", delivery: DEFAULT_DELIVERY, commands: [], pinned: [], multitask: false, settings: { coauthorCommits: false, model: "", agentPath: "", accentColor: "", doodle: true, whip: true }, catalog: {}, executors: {}, root: null, apiKey: false, reviews: {}, reviewSaved: {}, reviewFront: "", models: [], chats: [], active: "", byId: {} };
+export const initialState: AppState = { instance: "", delivery: DEFAULT_DELIVERY, commands: [], pinned: [], multitask: false, settings: { model: "", agentPath: "", accentColor: "", doodle: true, whip: true }, catalog: {}, executors: {}, root: null, apiKey: false, reviews: {}, reviewSaved: {}, reviewFront: "", models: [], chats: [], active: "", byId: {} };
 
 export function reduce(state: AppState, actions: Action[], now: number = Date.now()): AppState {
   return actions.reduce((current, action) => apply(current, action, now), state);

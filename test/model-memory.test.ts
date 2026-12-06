@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseCatalog, parseOptions, parseRemembered, rememberedFrom, templateWithRemembered, wantedFromRemembered } from "../src/model-memory";
+import { parseOptions, parseRemembered, rememberedFrom, templateWithRemembered, wantedFromRemembered } from "../src/model-memory";
 import type { ConfigSelect } from "../src/protocol";
 
 const option = (id: string, currentValue: string, values: string[], category?: string): ConfigSelect => ({ id, name: id, category, currentValue, values: values.map((value) => ({ value, name: value })) });
@@ -24,15 +24,6 @@ test("a saved option list is read back whole, and an entry of the wrong shape is
   assert.deepEqual(parseOptions([...good, { id: "x", name: "x", currentValue: 3, values: [] }, { id: "y", name: "y", currentValue: "a", values: [{ value: 1 }] }, null]), good);
   assert.deepEqual(parseOptions("nope"), []);
   assert.deepEqual(parseOptions(undefined), []);
-});
-
-test("a saved model catalog is read back, and a model whose entry is not a list is dropped", () => {
-  const good = { "fake-model": [effort(), fast()], "composer-2.5": [] };
-  assert.deepEqual(parseCatalog(JSON.parse(JSON.stringify(good))), good);
-  assert.deepEqual(parseCatalog({ ...good, broken: "x" }), good);
-  assert.equal(parseCatalog([effort()]), undefined);
-  assert.equal(parseCatalog({}), undefined);
-  assert.equal(parseCatalog(undefined), undefined);
 });
 
 test("what a chat remembers is its model and parameters, never its mode", () => {

@@ -188,19 +188,6 @@ export function listedSlugs(text: string): Set<string> {
   return new Set([...text.matchAll(/`([^`\s]+)`/g)].map((found) => found[1]!));
 }
 
-/** `cursor/list_available_models` reports every model at its default parameters, but the Task tool takes the parameters that `cli-config.json` saved (`modelParameters`). This puts the saved values into the catalog's options. */
-export function withSavedParameters(catalog: ModelCatalog, saved: Record<string, Array<{ id: string; value: string }>>): ModelCatalog {
-  return Object.fromEntries(
-    Object.entries(catalog).map(([model, options]) => [
-      model,
-      options.map((option) => {
-        const value = saved[model]?.find((entry) => entry.id === option.id)?.value;
-        return value === undefined ? option : { ...option, currentValue: value };
-      }),
-    ]),
-  );
-}
-
 /** The legacy model ID that each model can be given as a subagent, by the model's value. A model without one is left out: the Task tool accepts no other. */
 export function executorChoices(catalog: ModelCatalog, ids: readonly string[]): ExecutorCatalog {
   const executors: ExecutorCatalog = {};

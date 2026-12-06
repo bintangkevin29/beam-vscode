@@ -386,10 +386,10 @@ function renderPage({ theme, empty, chatCount, width, scenarios, surface }) {
         if (message.type === "set-delivery") send({ type: "delivery", delivery: message.delivery });
         if (message.type === "set-pinned") send({ type: "pinned", names: (pinnedNames = message.names) });
         if (message.type === "set-multitask") send({ type: "multitask", on: (multitaskOn = message.on) });
-        if (message.type === "set-coauthor") send({ type: "settings", settings: (window.previewSettings = { doodle: true, whip: true, model: "", agentPath: "agent", accentColor: "", ...window.previewSettings, coauthorCommits: message.commits }) });
         if (/^review-|gitlab-token$/.test(message.type)) window.beamReview?.(message);
         if (message.type === "get-account") setTimeout(() => send({ type: "account", account: { name: "Ada Lovelace", email: "ada@example.com", team: "Example Team" } }), 400);
-        if (message.type === "set-setting") send({ type: "settings", settings: (window.previewSettings = { coauthorCommits: false, doodle: true, whip: true, model: "", agentPath: "agent", accentColor: "", ...window.previewSettings, [message.key]: typeof message.value === "boolean" ? message.value : message.value || (message.key === "agentPath" ? "agent" : "") }) });
+        if (message.type === "sign-out") send({ type: "account", account: null });
+        if (message.type === "set-setting") send({ type: "settings", settings: (window.previewSettings = { doodle: true, whip: true, model: "", agentPath: "agent", accentColor: "", ...window.previewSettings, [message.key]: typeof message.value === "boolean" ? message.value : message.value || (message.key === "agentPath" ? "agent" : "") }) });
         if (message.type === "prompt") {
           if (chats.find((chat) => chat.id === id)?.status === "running" && message.delivery) {
             enqueue(id, { text: message.text, delivery: message.delivery });
