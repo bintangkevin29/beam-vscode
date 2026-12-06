@@ -1,0 +1,869 @@
+/* The tokens are declared on :root and on body. A token that refers to another one resolves where it is declared, and the theme kind classes (vscode-light, vscode-high-contrast...) are on body. */
+:root,
+body {
+  --beam-accent: #3ccdcf;
+  --beam-accent-text: #3ccdcf;
+  --beam-accent-solid: #3ccdcf;
+  --beam-on-accent: #042a2b;
+  --beam-accent-soft: color-mix(in srgb, var(--beam-accent) 14%, transparent);
+
+  --beam-bg: var(--vscode-sideBar-background, var(--vscode-editor-background, #181818));
+  --beam-text: var(--vscode-foreground, #cccccc);
+  --beam-surface: color-mix(in srgb, var(--vscode-input-background, var(--vscode-editorWidget-background, #313131)) 45%, var(--beam-bg));
+  --beam-surface-2: color-mix(in srgb, var(--beam-text) 7%, var(--beam-surface));
+  --beam-bubble: color-mix(in srgb, var(--beam-text) 5%, var(--beam-surface));
+  --beam-hover: var(--vscode-toolbar-hoverBackground, color-mix(in srgb, var(--beam-text) 8%, transparent));
+  --beam-border: var(--vscode-panel-border, color-mix(in srgb, var(--beam-text) 10%, transparent));
+  --beam-border-strong: var(--vscode-widget-border, var(--vscode-panel-border, color-mix(in srgb, var(--beam-text) 16%, transparent)));
+  --beam-muted: var(--vscode-descriptionForeground, color-mix(in srgb, var(--beam-text) 65%, var(--beam-bg)));
+  --beam-faint: color-mix(in srgb, var(--beam-muted) 62%, var(--beam-bg));
+  --beam-code-bg: var(--vscode-textCodeBlock-background, var(--vscode-editor-background, #1f1f1f));
+  /* the transparency grid behind an SVG image: the same in every theme, so that a black or a white drawing shows */
+  --beam-checker: repeating-conic-gradient(#cccccc 0% 25%, #ffffff 0% 50%) 0 0 / 16px 16px;
+
+  --beam-green: var(--vscode-testing-iconPassed, #3fd18f);
+  --beam-red: var(--vscode-errorForeground, #ff6f6f);
+  --beam-amber: var(--vscode-editorWarning-foreground, #f3b74f);
+  --beam-blue: var(--vscode-textLink-foreground, #82a6ff);
+  --beam-green-soft: color-mix(in srgb, var(--beam-green) 12%, transparent);
+  --beam-red-soft: color-mix(in srgb, var(--beam-red) 12%, transparent);
+  --beam-amber-soft: color-mix(in srgb, var(--beam-amber) 14%, transparent);
+  --beam-blue-soft: color-mix(in srgb, var(--beam-blue) 14%, transparent);
+  --beam-on-amber: #1d1400;
+  --beam-diff-add: var(--beam-green-soft);
+  --beam-diff-del: var(--beam-red-soft);
+  --beam-diff-add-word: color-mix(in srgb, var(--beam-green) 30%, transparent);
+  --beam-diff-del-word: color-mix(in srgb, var(--beam-red) 28%, transparent);
+  --beam-diff-hunk: color-mix(in srgb, var(--beam-blue) 7%, transparent);
+
+  --beam-scroll: transparent;
+  --beam-scroll-hover: color-mix(in srgb, var(--beam-text) 30%, transparent);
+
+  --beam-focus: var(--beam-accent);
+  --beam-send-bg: var(--beam-text);
+  --beam-send-fg: var(--beam-bg);
+  --beam-shadow: 0 12px 40px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.45)), 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+
+  --beam-sans: var(--vscode-font-family, system-ui, sans-serif);
+  --beam-mono: var(--vscode-editor-font-family, ui-monospace, Menlo, Consolas, monospace);
+  --beam-font-size: var(--vscode-font-size, 13px);
+  --beam-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --beam-radius-sm: 6px;
+  --beam-radius-md: 8px;
+  --beam-radius-lg: 10px;
+  --beam-radius-xl: 12px;
+  --beam-radius-2xl: 14px;
+  --beam-content-width: 800px;
+
+  --gap: 8px;
+  --radius: var(--beam-radius-sm);
+}
+
+body.vscode-light {
+  --beam-accent-text: #0b9ea1;
+  --beam-accent-solid: #0b9ea1;
+  --beam-on-accent: #ffffff;
+  --beam-green: var(--vscode-charts-green, #11995f);
+  --beam-focus: var(--beam-accent-text);
+}
+
+body.vscode-high-contrast-light {
+  --beam-accent-text: #006c6e;
+  --beam-accent-solid: #006c6e;
+  --beam-on-accent: #ffffff;
+  --beam-on-amber: #ffffff;
+  --beam-focus: var(--beam-accent-text);
+}
+
+body.vscode-high-contrast,
+body.vscode-high-contrast-light {
+  --beam-border: var(--vscode-contrastBorder, var(--vscode-focusBorder, var(--beam-text)));
+  --beam-border-strong: var(--vscode-contrastBorder, var(--vscode-focusBorder, var(--beam-text)));
+  --beam-faint: var(--beam-muted);
+  --beam-scroll: var(--beam-muted);
+  --beam-scroll-hover: var(--beam-text);
+  --beam-accent-soft: transparent;
+  --beam-green-soft: transparent;
+  --beam-red-soft: transparent;
+  --beam-amber-soft: transparent;
+  --beam-blue-soft: transparent;
+  --beam-diff-add-word: transparent;
+  --beam-diff-del-word: transparent;
+  --beam-diff-hunk: transparent;
+  --beam-focus: var(--vscode-focusBorder, #f38518);
+  --beam-shadow: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  color: var(--beam-text);
+  background: var(--beam-bg);
+  font: var(--beam-font-size) / 1.55 var(--beam-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+:focus-visible {
+  outline: 1px solid var(--beam-focus);
+  outline-offset: 1px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--beam-accent) 32%, transparent);
+}
+
+/* Our own scrollbar: a 2px hairline in an 8px hit area. It shows only while the pointer is over the scroller, then fills out to 4px and turns accent under the pointer. High-contrast themes keep it visible. */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--beam-scroll);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 8px;
+}
+
+:hover::-webkit-scrollbar-thumb {
+  background: var(--beam-scroll-hover);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background: var(--beam-accent-solid);
+  background-clip: padding-box;
+  border-width: 2px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+a {
+  color: var(--beam-blue);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a:hover {
+  color: var(--vscode-textLink-activeForeground, var(--beam-blue));
+  text-decoration: underline;
+}
+
+code {
+  padding: 0 3px;
+  font-family: var(--beam-mono);
+  font-size: var(--vscode-editor-font-size);
+  background: var(--beam-code-bg);
+  border-radius: 3px;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* buttons */
+.btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  color: var(--beam-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--beam-surface-2);
+  border: 1px solid var(--beam-border-strong);
+  border-radius: 7px;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.1s;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--beam-faint);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+}
+
+.btn.primary {
+  color: var(--beam-on-accent);
+  background: var(--beam-accent-solid);
+  border-color: transparent;
+}
+
+.btn.primary:hover:not(:disabled) {
+  border-color: transparent;
+  filter: brightness(1.08);
+}
+
+.btn.ghost {
+  color: var(--beam-muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.btn.ghost:hover:not(:disabled) {
+  color: var(--beam-text);
+  background: var(--beam-hover);
+  border-color: transparent;
+}
+
+.btn.small {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.icon-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--beam-muted);
+  border-radius: 7px;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.icon-btn:hover:not(:disabled),
+.icon-btn.active {
+  color: var(--beam-text);
+  background: var(--beam-hover);
+}
+
+.icon-btn:disabled {
+  opacity: 0.45;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  color: var(--beam-muted);
+  font: 500 11px var(--beam-sans);
+  background: var(--beam-surface-2);
+  border-radius: 99px;
+}
+
+.pill.pass {
+  color: var(--beam-green);
+  background: var(--beam-green-soft);
+}
+
+.pill.run {
+  color: var(--beam-accent-text);
+  background: var(--beam-accent-soft);
+}
+
+.pill.fail {
+  color: var(--beam-red);
+  background: var(--beam-red-soft);
+}
+
+.badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  color: var(--beam-on-amber);
+  font: 700 9.5px/15px var(--beam-sans);
+  text-align: center;
+  background: var(--beam-amber);
+  border-radius: 99px;
+  pointer-events: none;
+}
+
+.badge[hidden] {
+  display: none;
+}
+
+/* chips, shared by the composer and the user messages */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px 0 6px;
+  color: var(--beam-text);
+  font-size: 11.8px;
+  background: var(--beam-surface-2);
+  border: 1px solid var(--beam-border);
+  border-radius: var(--beam-radius-sm);
+  animation: pop 0.18s var(--beam-ease);
+}
+
+button.chip:hover {
+  background: var(--beam-hover);
+  border-color: var(--beam-faint);
+}
+
+.chip > a,
+.chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip img {
+  flex: none;
+  height: 16px;
+  max-width: 32px;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.chip-remove {
+  flex: none;
+  margin-right: -2px;
+  padding: 0 4px;
+  color: var(--beam-muted);
+  font-size: 13px;
+  line-height: 16px;
+  border-radius: 4px;
+}
+
+.chip-remove:hover {
+  color: var(--beam-text);
+  background: var(--beam-hover);
+}
+
+/* cards */
+.card {
+  overflow: hidden;
+  background: var(--beam-surface);
+  border: 1px solid var(--beam-border-strong);
+  border-radius: var(--beam-radius-lg);
+  animation: rise 0.3s var(--beam-ease);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 6px 0 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.card-head:hover {
+  background: var(--beam-hover);
+}
+
+/* menus */
+.menu {
+  position: absolute;
+  z-index: 20;
+  min-width: 230px;
+  padding: 5px;
+  background: var(--vscode-quickInput-background, var(--vscode-editorWidget-background, var(--beam-surface)));
+  border: 1px solid var(--beam-border-strong);
+  border-radius: 11px;
+  box-shadow: var(--beam-shadow);
+  transform-origin: bottom left;
+  animation: menu 0.16s var(--beam-ease);
+}
+
+.menu[hidden] {
+  display: none;
+}
+
+.menu.up {
+  bottom: calc(100% + 6px);
+}
+
+.menu hr {
+  margin: 5px 2px;
+  border: 0;
+  border-top: 1px solid var(--beam-border);
+}
+
+.sec {
+  padding: 6px 8px 4px;
+  color: var(--beam-faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mi {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 12.8px;
+  text-align: left;
+  border-radius: 7px;
+}
+
+.mi:hover,
+.mi.sel {
+  background: var(--beam-hover);
+}
+
+.mi .d {
+  display: block;
+  margin-top: -1px;
+  color: var(--beam-muted);
+  font-size: 11.5px;
+}
+
+.mi .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.mi .check {
+  color: var(--beam-accent-text);
+  visibility: hidden;
+}
+
+.mi.on .check {
+  visibility: visible;
+}
+
+.mi .path {
+  overflow: hidden;
+  color: var(--beam-faint);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mi mark {
+  color: var(--beam-accent-text);
+  font-weight: 600;
+  background: none;
+}
+
+kbd {
+  color: var(--beam-faint);
+  font: 10.5px var(--beam-sans);
+}
+
+.keys {
+  display: flex;
+  flex-shrink: 0;
+  gap: 3px;
+}
+
+.keys kbd {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  color: var(--beam-text);
+  font: 500 11px var(--beam-sans);
+  background: var(--beam-surface);
+  border: 1px solid var(--beam-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+}
+
+.switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 28px;
+  height: 16px;
+  background: var(--beam-border-strong);
+  border-radius: 99px;
+  transition: background 0.2s;
+}
+
+.switch::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: #ffffff;
+  border-radius: 50%;
+  transition: transform 0.2s var(--beam-ease);
+  content: "";
+}
+
+.switch.on {
+  background: var(--beam-accent);
+}
+
+.switch.on::after {
+  transform: translateX(12px);
+}
+
+/* mode pills: Agent uses the accent, Plan amber, Ask blue */
+.mode-pick {
+  font-weight: 550;
+}
+
+.mode-pick[data-mode="agent"],
+.mode-ico[data-mode="agent"] {
+  color: var(--beam-accent-text);
+  background: var(--beam-accent-soft);
+}
+
+.mode-pick[data-mode="plan"],
+.mode-ico[data-mode="plan"] {
+  color: var(--beam-amber);
+  background: var(--beam-amber-soft);
+}
+
+.mode-pick[data-mode="ask"],
+.mode-ico[data-mode="ask"] {
+  color: var(--beam-blue);
+  background: var(--beam-blue-soft);
+}
+
+/* model logos in their brand color; OpenAI, Grok and Cursor are black or white, so they keep the text color */
+.model-logo[data-brand="claude"] {
+  color: #d97757;
+}
+
+.model-logo[data-brand="deepseek"] {
+  color: #4d6bfe;
+}
+
+.model-logo[data-brand="gemini"] {
+  color: #3186ff;
+}
+
+.model-logo[data-brand="glm"] {
+  color: #3859ff;
+}
+
+.model-logo[data-brand="kimi"] {
+  color: #1783ff;
+}
+
+.model-logo[data-brand="meta"] {
+  color: #0081fb;
+}
+
+.mode-ico {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+/* status and text effects */
+.spin {
+  flex-shrink: 0;
+  width: 13px;
+  height: 13px;
+  border: 1.6px solid var(--beam-border-strong);
+  border-top-color: var(--beam-accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+.shimmer {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: transparent;
+  background: linear-gradient(90deg, var(--beam-faint) 0%, var(--beam-faint) 35%, var(--beam-text) 50%, var(--beam-faint) 65%, var(--beam-faint) 100%);
+  background-size: 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: shimmer var(--beam-shimmer-duration, 1.8s) linear infinite;
+}
+
+.caret::after {
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--beam-accent);
+  border-radius: 1px;
+  animation: blink 1s steps(2) infinite;
+  content: "";
+}
+
+.logo {
+  display: block;
+  flex-shrink: 0;
+  color: var(--beam-accent);
+}
+
+/* An inline token must not change glyph widths (no padding, no bold), or the mirror behind the input box and the text stop lining up. */
+.tok {
+  color: var(--beam-accent-text);
+  background: var(--beam-accent-soft);
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px var(--beam-accent-soft);
+}
+
+.stat {
+  display: flex;
+  gap: 6px;
+  font: 11.5px var(--beam-mono);
+}
+
+.add {
+  color: var(--beam-green);
+}
+
+.del {
+  color: var(--beam-red);
+}
+
+/* high contrast: visible borders, no translucent-only fills, hover shown by an outline */
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .btn.primary {
+  border-color: var(--beam-border-strong);
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .btn:hover:not(:disabled),
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .icon-btn:hover:not(:disabled),
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .mi:hover,
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .card-head:hover,
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .chip-remove:hover {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder, var(--beam-text)));
+  outline-offset: -1px;
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .pill,
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .mode-pick[data-mode],
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .mode-ico,
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .badge {
+  border: 1px solid currentColor;
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .tok {
+  box-shadow: 0 0 0 1px var(--beam-accent-text);
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .switch::after {
+  box-shadow: 0 0 0 1px var(--beam-border-strong);
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) ::selection {
+  background: var(--vscode-editor-selectionBackground, Highlight);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -150% 0;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes ping {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--beam-amber) 55%, transparent);
+  }
+
+  100% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--beam-accent) 60%, transparent);
+  }
+
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+@keyframes menu {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* File icons: a badge with the extension. The kind picks the color. */
+.file-ico {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 5px;
+  font-family: var(--beam-mono);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--beam-muted);
+  background: color-mix(in srgb, var(--beam-text) 9%, transparent);
+}
+
+.file-ico[data-kind="code"] {
+  color: var(--beam-blue);
+  background: var(--beam-blue-soft);
+}
+
+.file-ico[data-kind="test"],
+.file-ico[data-kind="data"] {
+  color: var(--beam-amber);
+  background: var(--beam-amber-soft);
+}
+
+.file-ico[data-kind="doc"] {
+  color: var(--beam-accent-text);
+  background: var(--beam-accent-soft);
+}
+
+/* File icons of the user's icon theme. */
+.file-ico-glyph {
+  display: inline-block;
+  flex: none;
+  line-height: 1;
+  white-space: nowrap;
+  text-align: center;
+  font-style: normal;
+  font-weight: normal;
+}
+
+.file-ico-img,
+.file-ico-mask {
+  display: inline-block;
+  flex: none;
+  object-fit: contain;
+}
+
+.file-ico-mask {
+  background-color: currentColor;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  color: var(--beam-text);
+}
+
+.file-ico-folder {
+  flex: none;
+  color: var(--beam-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

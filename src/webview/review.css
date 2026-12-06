@@ -1,0 +1,628 @@
+/* The review wizard. It reuses the settings screen's frame, rows and buttons (settings.css). */
+
+/* The screen sits in `.app-main`, under the header, so the header menus (z-index 30) open over it. */
+.app-main > .review {
+  z-index: 1;
+}
+
+.review .settings-head {
+  flex-wrap: wrap;
+}
+
+.review .settings-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.review-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.review-steps li {
+  padding: 2px 8px;
+  color: var(--beam-muted);
+  font-size: 11px;
+  border-radius: 99px;
+}
+
+.review-steps li.now {
+  color: var(--beam-accent-text);
+  font-weight: 600;
+  background: var(--beam-accent-soft);
+}
+
+.review-steps li.done {
+  color: var(--beam-text);
+}
+
+.review-hint {
+  margin: 0;
+  padding: 0 4px 6px;
+  color: var(--beam-muted);
+  font-size: 11.5px;
+}
+
+.review-error {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--beam-red);
+  font-size: 12px;
+  background: var(--beam-red-soft);
+  border-radius: var(--beam-radius-md);
+  overflow-wrap: anywhere;
+}
+
+/* A segmented control: a track with a raised thumb, so the pick reads at a glance. */
+.review-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 8px;
+  padding: 2px;
+  background: var(--beam-surface-2);
+  border-radius: var(--beam-radius-md);
+}
+
+.review-tabs + * {
+  border-top: 1px solid var(--beam-border);
+}
+
+.review-tabs button {
+  flex: 1;
+  height: 26px;
+  color: var(--beam-muted);
+  font-size: 12px;
+  background: none;
+  border: 0;
+  border-radius: var(--beam-radius-sm);
+}
+
+.review-tabs button:hover:not(.on) {
+  color: var(--beam-text);
+}
+
+.review-tabs button.on {
+  color: var(--beam-text);
+  font-weight: 600;
+  background: var(--beam-bubble);
+  box-shadow: 0 0 0 1px var(--beam-border-strong);
+}
+
+/* The radio sits on the first line of the name, not between the lines of a long one. */
+.review-choice {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.review-choice.on {
+  background: var(--beam-accent-soft);
+}
+
+/* The list has no `overflow: hidden`, so the last row rounds its own corners. */
+.review-choice:last-child {
+  border-radius: 0 0 calc(var(--beam-radius-lg) - 1px) calc(var(--beam-radius-lg) - 1px);
+}
+
+.review-choice + .review-choice,
+.review-list .review-choice {
+  border-top: 1px solid var(--beam-border);
+}
+
+.review-choice:hover:not(:disabled) {
+  background: var(--beam-hover);
+}
+
+.review-choice:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.review-choice .setting-name {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.review-radio {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border: 1.5px solid var(--beam-border-strong);
+  border-radius: 50%;
+}
+
+.review-choice.on .review-radio {
+  background: radial-gradient(circle, var(--beam-accent) 0 4px, transparent 4.5px);
+  border-color: var(--beam-accent);
+}
+
+.review-filter {
+  flex-wrap: nowrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--beam-border);
+}
+
+.review-filter .setting-input {
+  flex: 1;
+}
+
+.review-list {
+  max-height: 38vh;
+  overflow-y: auto;
+}
+
+.review-wait {
+  justify-content: flex-start;
+}
+
+.review-empty {
+  margin: 0;
+  padding: 12px;
+  color: var(--beam-muted);
+  font-size: 12px;
+}
+
+/* Start and Cancel under the list; `docked` pins the buttons of the findings to the bottom of the screen. */
+.review-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+/* Start review and Cancel sit at the right end; the hint takes the room before them. */
+.review-foot:not(.docked) > .btn {
+  order: 1;
+  margin-left: auto;
+}
+
+.review-foot:not(.docked) > .setting-hint {
+  flex: 1 1 12em;
+}
+
+/* `position: relative` makes the foot the container of the model menu, which opens upward. */
+.review-foot.docked {
+  position: relative;
+  flex: none;
+  padding: 8px 16px;
+  border-top: 1px solid var(--beam-border);
+}
+
+/* The pick step's foot stays in view while the list scrolls: it spans the body edge to edge, over the body's padding. */
+.settings-body > .review-foot:not(.docked) {
+  position: sticky;
+  bottom: -16px;
+  margin: auto -16px -16px;
+  padding: 10px 16px;
+  background: var(--beam-bg);
+  border-top: 1px solid var(--beam-border);
+}
+
+/* The running step: a beam hits the prism and fans out, then the timer, the steps and a live feed of what the agent does. */
+.review-running {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 0 8px;
+}
+
+.run-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 240px);
+  height: 72px;
+  color: var(--beam-accent);
+}
+
+.run-stage::before,
+.run-stage i {
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 2px;
+}
+
+.run-stage::before {
+  content: "";
+  left: 0;
+  right: calc(50% + 20px);
+  background: linear-gradient(90deg, transparent, var(--beam-text));
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+.run-stage i {
+  left: calc(50% + 20px);
+  right: 0;
+  background: linear-gradient(90deg, var(--ray), transparent);
+  transform-origin: left center;
+  animation: run-ray 2.4s ease-in-out infinite;
+}
+
+.run-stage i:nth-of-type(1) {
+  --ray: var(--beam-red);
+  --angle: -21deg;
+}
+
+.run-stage i:nth-of-type(2) {
+  --ray: var(--beam-amber);
+  --angle: -7deg;
+  animation-delay: 0.15s;
+}
+
+.run-stage i:nth-of-type(3) {
+  --ray: var(--beam-green);
+  --angle: 7deg;
+  animation-delay: 0.3s;
+}
+
+.run-stage i:nth-of-type(4) {
+  --ray: var(--beam-accent);
+  --angle: 21deg;
+  animation-delay: 0.45s;
+}
+
+@keyframes run-ray {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: rotate(var(--angle)) scaleX(0.5);
+  }
+
+  50% {
+    opacity: 1;
+    transform: rotate(var(--angle)) scaleX(1);
+  }
+}
+
+.run-time {
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.run-subject {
+  max-width: 100%;
+  color: var(--beam-muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.run-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  max-width: 100%;
+  margin: 0;
+  font-size: 12px;
+}
+
+.run-facts dt {
+  color: var(--beam-muted);
+  text-align: right;
+}
+
+.run-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.run-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run-track li {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--beam-faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.run-track li + li {
+  flex: 1;
+}
+
+.run-track li + li::before {
+  content: "";
+  flex: 1;
+  min-width: 12px;
+  height: 2px;
+  margin-right: 2px;
+  background: var(--beam-border);
+  border-radius: 2px;
+}
+
+.run-track li.done + li::before {
+  background: var(--beam-accent);
+}
+
+.run-track li.done,
+.run-track li.now {
+  color: var(--beam-text);
+}
+
+.run-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 11.5px;
+  background: var(--beam-surface);
+  border: 1px solid var(--beam-border);
+  border-radius: var(--beam-radius-md);
+  overflow: hidden;
+}
+
+.run-feed li {
+  color: var(--beam-muted);
+  opacity: 0.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  animation: rise 0.25s ease-out;
+}
+
+.run-feed li:nth-last-child(-n + 3) {
+  opacity: 0.7;
+}
+
+.run-feed li::before {
+  content: "✓ ";
+  color: var(--beam-green);
+}
+
+.run-feed li.live {
+  color: var(--beam-text);
+  opacity: 1;
+}
+
+.run-feed li.live::before {
+  content: "› ";
+  color: var(--beam-accent);
+}
+
+.run-feed li.live::after {
+  content: "▌";
+  margin-left: 2px;
+  color: var(--beam-accent);
+  animation: blink 1s steps(1) infinite;
+}
+
+.run-hint {
+  margin: 0;
+  color: var(--beam-muted);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+.review-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 18px;
+  color: var(--beam-green);
+}
+
+.review-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--beam-faint);
+  border-radius: 50%;
+}
+
+.review-advice {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  font-size: 12px;
+  border: 1px solid var(--beam-border);
+  border-left-width: 3px;
+  border-radius: var(--beam-radius-md);
+}
+
+.review-advice b {
+  font-size: 13px;
+}
+
+.review-advice span {
+  color: var(--beam-muted);
+}
+
+.review-advice.merge {
+  background: var(--beam-green-soft);
+  border-left-color: var(--beam-green);
+}
+
+.review-advice.fix {
+  background: var(--beam-amber-soft);
+  border-left-color: var(--beam-amber);
+}
+
+.review-advice.block {
+  background: var(--beam-red-soft);
+  border-left-color: var(--beam-red);
+}
+
+.finding {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  background: var(--beam-surface);
+  border: 1px solid var(--beam-border);
+  border-radius: var(--beam-radius-lg);
+}
+
+.finding header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+}
+
+.finding h4 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.finding p {
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.finding .finding-reason {
+  color: var(--beam-muted);
+}
+
+.finding-place {
+  margin-left: auto;
+  font: 11.5px var(--beam-mono);
+  overflow-wrap: anywhere;
+}
+
+.pill.sev-high {
+  color: var(--beam-red);
+  background: var(--beam-red-soft);
+}
+
+.pill.sev-medium {
+  color: var(--beam-amber);
+  background: var(--beam-amber-soft);
+}
+
+.pill.sev-low {
+  color: var(--beam-blue);
+  background: var(--beam-blue-soft);
+}
+
+.review-dropped {
+  color: var(--beam-muted);
+  font-size: 12px;
+}
+
+.review-dropped summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.review-dropped ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+/* The diagram of the "How does Prism work?" dialog: a list of boxes with an arrow between them. */
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.flow li {
+  position: relative;
+  padding: 9px 11px;
+  color: var(--beam-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  border: 1px solid var(--flow, var(--beam-border-strong));
+  border-radius: var(--beam-radius-lg);
+  background: var(--flow-soft, var(--beam-surface));
+}
+
+.flow li:not(:last-child)::after {
+  content: "↓";
+  position: absolute;
+  right: 0;
+  bottom: -16px;
+  left: 0;
+  height: 16px;
+  color: var(--beam-faint);
+  line-height: 16px;
+  text-align: center;
+}
+
+.flow b {
+  display: block;
+  color: var(--beam-text);
+  font-weight: 600;
+}
+
+.flow-io b {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.flow-step small {
+  color: var(--flow);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.flow-blue {
+  --flow: var(--beam-blue);
+  --flow-soft: var(--beam-blue-soft);
+}
+
+.flow-green {
+  --flow: var(--beam-green);
+  --flow-soft: var(--beam-green-soft);
+}
+
+.flow-amber {
+  --flow: var(--beam-amber);
+  --flow-soft: var(--beam-amber-soft);
+}
+
+.flow-notes {
+  margin: 0;
+  padding: 0 0 10px 16px;
+  color: var(--beam-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.flow-notes li + li {
+  margin-top: 5px;
+}
+
+.flow-notes b {
+  color: var(--beam-text);
+  font-weight: 550;
+}

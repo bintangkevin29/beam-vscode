@@ -1,0 +1,559 @@
+.app-frame {
+  position: relative;
+}
+
+.app-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The header lies above the thread, so that its menus cover it. */
+.header {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 8px 0 10px;
+  border-bottom: 1px solid var(--beam-border);
+}
+
+/* tabs */
+.header-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding-left: 2px;
+  user-select: none;
+}
+
+.header-title-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 2px 5px;
+  margin-left: -5px;
+  overflow: hidden;
+  color: var(--beam-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 540;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  cursor: text;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-title-text:hover {
+  background: var(--beam-hover);
+}
+
+.header-title-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--beam-text);
+  font-size: 12.5px;
+  font-weight: 540;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-title-input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  margin-left: -6px;
+  color: var(--beam-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 540;
+  background: var(--beam-surface-2);
+  border: 1px solid var(--beam-focus);
+  border-radius: 5px;
+  outline: 0;
+}
+
+.header-title-status {
+  flex: 0 2 auto;
+  min-width: 0;
+  padding-left: 7px;
+  overflow: hidden;
+  font-size: 11.5px;
+  border-left: 1px solid var(--beam-border);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-tabs {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scroll-padding-inline: 16px;
+  scrollbar-width: none;
+}
+
+.agent-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* The edge fades only where more tabs are hidden. */
+.agent-tabs[data-fade-end] {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
+}
+
+.agent-tabs[data-fade-start] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px);
+  mask-image: linear-gradient(90deg, transparent, #000 14px);
+}
+
+.agent-tabs[data-fade-start][data-fade-end] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+}
+
+.atab {
+  display: flex;
+  flex: 0 1 168px;
+  align-items: center;
+  min-width: 64px;
+  height: 28px;
+  padding-right: 3px;
+  color: var(--beam-muted);
+  font-size: 12.3px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+  animation: pop 0.18s var(--beam-ease);
+  user-select: none;
+}
+
+.atab:hover {
+  color: var(--beam-text);
+  background: var(--beam-hover);
+}
+
+.atab[data-active] {
+  color: var(--beam-text);
+  background: var(--beam-surface);
+  border-color: var(--beam-border-strong);
+}
+
+.atab-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding-left: 8px;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.atab-main:focus-visible {
+  outline-offset: -1px;
+}
+
+.atab-logo {
+  flex: none;
+  opacity: 0.7;
+}
+
+.atab-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atab[data-attention] .atab-title {
+  color: var(--beam-text);
+  font-weight: 560;
+}
+
+.atab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--beam-faint);
+  border-radius: 5px;
+  opacity: 0;
+}
+
+.atab:hover .atab-close,
+.atab:focus-within .atab-close,
+.atab[data-active] .atab-close {
+  opacity: 1;
+}
+
+.atab-close:hover {
+  color: var(--beam-text);
+  background: var(--beam-hover);
+}
+
+/* status marks, in a tab and in an overview row */
+.agent-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--beam-faint);
+  border-radius: 50%;
+}
+
+.agent-dot[data-status="idle"] {
+  opacity: 0.45;
+}
+
+.agent-dot[data-status="waiting"] {
+  background: var(--beam-amber);
+  animation: ping 1.6s infinite;
+}
+
+/* The solid accent is darker in light themes, so the dot keeps its contrast there. */
+.agent-dot[data-status="done"] {
+  background: var(--beam-accent-solid);
+}
+
+/* actions */
+.header-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.header-menu {
+  display: contents;
+}
+
+.header .icon-btn {
+  position: relative;
+}
+
+.header .badge {
+  top: 0;
+  right: 0;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  font-size: 8.5px;
+  line-height: 13px;
+}
+
+/* menus below the header buttons */
+.menu.agents,
+.menu.more,
+.menu.history {
+  top: 40px;
+  right: 8px;
+  max-width: calc(100% - 16px);
+  transform-origin: top right;
+}
+
+.menu.agents {
+  width: 340px;
+  padding: 6px;
+}
+
+/* history: a search field above a list that scrolls */
+.menu.history {
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  max-height: min(460px, calc(100vh - 56px));
+  padding: 6px;
+}
+
+.hsearch {
+  display: flex;
+  flex: none;
+  gap: 7px;
+  align-items: center;
+  height: 32px;
+  margin-bottom: 4px;
+  padding: 0 8px;
+  color: var(--beam-faint);
+  background: var(--beam-surface-2);
+  border: 1px solid var(--beam-border);
+  border-radius: 8px;
+}
+
+.hsearch:focus-within {
+  border-color: var(--beam-focus);
+}
+
+.hsearch input {
+  flex: 1;
+  min-width: 0;
+  color: var(--beam-text);
+  font: inherit;
+  background: none;
+  border: 0;
+  outline: 0;
+}
+
+.hsearch input::placeholder {
+  color: var(--beam-faint);
+}
+
+.history-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.history-status {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 8px;
+}
+
+.history-error {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px;
+  color: var(--beam-red);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.history-error .btn {
+  flex: none;
+}
+
+.hi .t {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hi .t[data-untitled] {
+  color: var(--beam-muted);
+  font-style: italic;
+}
+
+.hi svg {
+  flex: none;
+  color: var(--beam-faint);
+}
+
+.hi[aria-current="true"] {
+  background: var(--beam-hover);
+}
+
+/* The note above the list says why; a row that is hard to read would hide the titles. */
+.menu .hi:disabled {
+  opacity: 0.6;
+}
+
+.hi .when {
+  flex: none;
+  margin-left: auto;
+  color: var(--beam-faint);
+  font-size: 11.5px;
+}
+
+.hi-open {
+  flex: none;
+  padding: 1px 5px;
+  color: var(--beam-accent-text);
+  font-size: 10px;
+  background: var(--beam-accent-soft);
+  border-radius: 4px;
+}
+
+.menu.more {
+  width: 250px;
+}
+
+.menu .mi:disabled {
+  opacity: 0.45;
+}
+
+.menu .mi:disabled:hover {
+  background: none;
+}
+
+.menu .mi:focus-visible {
+  outline-offset: -1px;
+}
+
+.menu .sec .root-name {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.menu-note {
+  padding: 6px 8px;
+  color: var(--beam-muted);
+  font-size: 11.5px;
+}
+
+.agent-row {
+  align-items: flex-start;
+  padding: 8px;
+}
+
+.agent-row[aria-current="true"] {
+  background: var(--beam-hover);
+}
+
+.agent-row .st-wrap {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 19px;
+}
+
+.agent-row .t {
+  display: block;
+  overflow: hidden;
+  font-weight: 520;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-row .d {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-row .stat {
+  flex: none;
+  margin-top: 2px;
+}
+
+.lab-working {
+  color: var(--beam-accent-text);
+}
+
+.lab-waiting {
+  color: var(--beam-amber);
+}
+
+.lab-done {
+  color: var(--beam-green);
+}
+
+/* toasts: the inverse surface works in every theme */
+.toasts {
+  position: absolute;
+  right: 0;
+  bottom: 16px;
+  left: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 6px 6px 6px 14px;
+  color: var(--beam-bg);
+  font-size: 12.5px;
+  font-weight: 500;
+  background: var(--beam-text);
+  border-radius: 9px;
+  box-shadow: var(--beam-shadow);
+  animation: toast-in 0.25s var(--beam-ease);
+  pointer-events: auto;
+}
+
+.toast :focus-visible {
+  outline-color: var(--beam-bg);
+}
+
+.toast-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.toast-view {
+  flex: none;
+  padding: 3px 9px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--beam-bg) 14%, transparent);
+  border-radius: 6px;
+}
+
+.toast-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  opacity: 0.7;
+}
+
+.toast-view:hover,
+.toast-close:hover {
+  background: color-mix(in srgb, var(--beam-bg) 24%, transparent);
+  opacity: 1;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* high contrast: borders instead of fills, hover shown by an outline */
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .toast {
+  border: 1px solid var(--beam-border-strong);
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .atab[data-active],
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .agent-row[aria-current="true"],
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .hi[aria-current="true"] {
+  border-color: var(--beam-border-strong);
+  outline: 1px solid var(--beam-border-strong);
+  outline-offset: -1px;
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .atab:hover,
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .atab-close:hover,
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .toast-view:hover,
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .toast-close:hover {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder, currentColor));
+  outline-offset: -1px;
+}

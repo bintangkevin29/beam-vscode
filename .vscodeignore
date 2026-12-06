@@ -1,0 +1,11 @@
+**
+!dist/**/*.js
+!dist/**/*.css
+!dist/**/*.mp3
+!media/beam-icon.png
+!media/beam-tab-*.svg
+!media/beam-activitybar.svg
+!package.json
+!LICENSE
+!README.md
+!dist/**/*.wasm

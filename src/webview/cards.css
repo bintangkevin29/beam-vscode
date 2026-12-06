@@ -1,0 +1,1312 @@
+/* Tool calls, explored files, plan, subagents and changed files. The primitives (.card, .card-head, .pill, .stat, .add, .del, .spin, .shimmer, .btn, .icon-btn) are in base.css. */
+
+/* the body of a card that folds (`Collapse` in cards-parts.tsx): the row height animates between 0 and the height of the content */
+.collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s var(--beam-ease);
+}
+
+.collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.collapse > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* a compact row: explored files and every tool call that is not an edit or a shell command */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% + 16px);
+  min-height: 20px;
+  margin: 0 -8px;
+  padding: 1px 8px;
+  color: var(--beam-faint);
+  font-size: 11px;
+  text-align: left;
+  border-radius: var(--beam-radius-md);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.row:hover:not(:disabled) {
+  color: var(--beam-text);
+  background: var(--beam-hover);
+  cursor: pointer;
+}
+
+.row:focus-visible,
+.card-head:focus-visible,
+.changes-toggle:focus-visible,
+.sub-row:focus-visible,
+.card .icon-btn:focus-visible,
+.changes .icon-btn:focus-visible,
+.changes .btn:focus-visible {
+  outline-offset: -2px;
+}
+
+.row .lbl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row .lbl b {
+  color: var(--beam-muted);
+  font-weight: 500;
+}
+
+.row:hover:not(:disabled) .lbl b {
+  color: var(--beam-text);
+}
+
+.row code {
+  color: inherit;
+  font-size: 10.5px;
+}
+
+.row-ico,
+.head-ico {
+  flex: none;
+  color: var(--beam-faint);
+}
+
+.row .ok {
+  flex: none;
+  color: var(--beam-green);
+  opacity: 0.7;
+}
+
+.row-detail {
+  flex: none;
+  color: var(--beam-red);
+  font-size: 10px;
+  opacity: 0.75;
+}
+
+:is(.row, .card-head, .changes-toggle, .todos-toggle, .sub-row) > .chev {
+  flex: none;
+  color: var(--beam-faint);
+  transition: transform 0.2s var(--beam-ease);
+}
+
+:is(.row, .card-head, .changes-toggle, .todos-toggle, .sub-row)[aria-expanded="true"] > .chev {
+  transform: rotate(90deg);
+}
+
+.st-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.st-mark[data-phase="done"],
+.st-mark[data-phase="completed"] {
+  color: var(--beam-green);
+}
+
+.st-mark[data-phase="failed"] {
+  color: var(--beam-red);
+}
+
+.st-mark[data-phase="cancelled"] {
+  color: var(--beam-faint);
+}
+
+.row-body {
+  margin: 2px 0 6px 7px;
+  padding-left: 14px;
+  border-left: 1px solid var(--beam-border-strong);
+}
+
+.row-body .explore-list {
+  margin: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+
+.row-body .shell-out {
+  margin-top: 4px;
+  border: 1px solid var(--beam-border);
+  border-radius: var(--beam-radius-sm);
+}
+
+.explore-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 6px 7px;
+  padding-left: 14px;
+  border-left: 1px solid var(--beam-border-strong);
+}
+
+.explore-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 0;
+  color: var(--beam-muted);
+  font-size: 12px;
+}
+
+.explore-item .verb {
+  flex: none;
+  min-width: 36px;
+  color: var(--beam-faint);
+}
+
+
+.explore-item .path {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--beam-text);
+  font: 11.5px var(--beam-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explore-item .st-mark {
+  margin-left: auto;
+}
+
+.explore-item[data-phase="failed"] .path {
+  color: var(--beam-red);
+}
+
+.fname a,
+.explore-item .path a,
+.row-body a {
+  color: inherit;
+}
+
+/* cards: the head of a card that does not fold is `.card-top`, the head of one that does is `.card-head` (base.css) */
+.card-top,
+.card-head {
+  min-width: 0;
+}
+
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 6px 0 10px;
+  font-size: 12.5px;
+}
+
+.card-head {
+  width: 100%;
+  text-align: left;
+}
+
+.card-top .lbl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fname {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fdir {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--beam-faint);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card .stat,
+.changes .stat {
+  flex: none;
+}
+
+.tag {
+  flex: none;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  border-radius: 5px;
+}
+
+.tag.new {
+  color: var(--beam-accent-text);
+  background: var(--beam-accent-soft);
+}
+
+.tag.del {
+  color: var(--beam-red);
+  background: var(--beam-red-soft);
+}
+
+.tag.muted {
+  color: var(--beam-muted);
+  background: var(--beam-surface-2);
+}
+
+.card-actions {
+  display: flex;
+  flex: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.card:hover .card-actions,
+.card:focus-within .card-actions {
+  opacity: 1;
+}
+
+.card-actions .icon-btn,
+.row-actions .icon-btn,
+.changes-head .icon-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+:is(.card-actions, .row-actions) .flip {
+  display: grid;
+  transform: scaleX(-1);
+}
+
+/* Tool edits, shell commands, and in-thread change summaries sit quietly as compact rows until opened, so replies stay the focus. */
+.card.edit,
+.card.shell,
+.card.changes-card {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--beam-radius-md);
+}
+
+:is(.card.edit, .card.shell):has(.collapse[data-open="true"]),
+.card.changes-card[data-open] {
+  background: var(--beam-surface);
+  border: 1px solid var(--beam-border);
+}
+
+.card.edit .card-top {
+  height: 20px;
+  gap: 5px;
+  padding: 0 8px;
+  color: var(--beam-faint);
+  font-size: 11px;
+  border-radius: var(--beam-radius-md);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.card.edit .card-top:hover {
+  color: var(--beam-text);
+  background: var(--beam-hover);
+}
+
+.card.edit:has(.collapse[data-open="true"]) .card-top {
+  color: var(--beam-text);
+  border-radius: 0;
+}
+
+.card.edit .fname {
+  font-weight: 450;
+}
+
+.card.edit .fdir {
+  font-size: 10.5px;
+  opacity: 0.75;
+}
+
+.card.edit :is(.file-ico, .file-ico-img, .file-ico-glyph, .file-ico-mask, .tag) {
+  opacity: 0.7;
+  transition: opacity 0.15s;
+}
+
+.card.edit .stat {
+  font-size: 10px;
+  opacity: 0.65;
+  transition: opacity 0.15s;
+}
+
+.card.edit:is(:hover, :has(.collapse[data-open="true"])) :is(.file-ico, .file-ico-img, .file-ico-glyph, .file-ico-mask, .tag, .stat) {
+  opacity: 1;
+}
+
+.card.edit .tag {
+  padding: 0 4px;
+  font-size: 9px;
+}
+
+.card.edit .card-actions .icon-btn {
+  width: 18px;
+  height: 18px;
+}
+
+/* the inline diff of an edit card: the diff view of a code block, without its frame */
+.card.edit .inline-diff {
+  border-top: 1px solid var(--beam-border);
+  background: var(--beam-code-bg);
+}
+
+.card.edit .inline-diff .diff-body {
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.diff-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 12px;
+  height: 18px;
+  margin-left: -2px;
+  margin-right: -1px;
+  color: var(--beam-faint);
+  border-radius: 5px;
+}
+
+.diff-toggle:hover {
+  color: var(--beam-text);
+}
+
+.diff-toggle .chev {
+  transition: transform 0.2s var(--beam-ease);
+}
+
+.diff-toggle[aria-expanded="true"] .chev {
+  transform: rotate(90deg);
+}
+
+.card.edit[data-reverted] .fname {
+  text-decoration: line-through;
+}
+
+/* shell */
+.shell-head {
+  height: 20px;
+  gap: 5px;
+  padding: 0 8px;
+  color: var(--beam-faint);
+  font-family: var(--beam-mono);
+  font-size: 10.5px;
+  border-radius: var(--beam-radius-md);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.shell-head:hover {
+  color: var(--beam-text);
+}
+
+.card.shell:has(.collapse[data-open="true"]) .shell-head {
+  color: var(--beam-text);
+  border-radius: 0;
+}
+
+.shell-head .prompt {
+  flex: none;
+  color: var(--beam-faint);
+  opacity: 0.7;
+}
+
+.shell-head .cmd {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-head:has(.cmd[data-full]) {
+  height: auto;
+  min-height: 20px;
+  padding-block: 3px;
+}
+
+.shell-head .cmd[data-full] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.shell-head .pill {
+  flex: none;
+  padding: 0;
+  font-size: 10px;
+  white-space: nowrap;
+  background: none;
+}
+
+.card.shell .pill.pass {
+  color: var(--beam-green);
+  opacity: 0.65;
+}
+
+.card.shell .pill.fail {
+  color: var(--beam-red);
+  opacity: 0.75;
+}
+
+.card.shell .pill.run {
+  color: var(--beam-faint);
+}
+
+.card.shell:is(:hover, :has(.collapse[data-open="true"])) .pill {
+  opacity: 1;
+}
+
+.shell-head .chev {
+  margin-left: 2px;
+}
+
+.shell-out {
+  max-height: 140px;
+  margin: 0;
+  padding: 5px 8px;
+  overflow: auto;
+  color: var(--beam-muted);
+  font: 10.5px/1.45 var(--beam-mono);
+  white-space: pre;
+  background: var(--beam-code-bg);
+  border-top: 1px solid var(--beam-border);
+}
+
+/* plan */
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+/* The subagent picker opens above the card's buttons, so the card must not clip it. It has no child that needs the clip. */
+.card.plan:has(.menu) {
+  overflow: visible;
+}
+
+.plan-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.plan-head .head-ico {
+  color: var(--beam-accent-text);
+}
+
+.plan-overview {
+  color: var(--beam-muted);
+  font-size: 12px;
+}
+
+.plan-body {
+  font-size: 12.8px;
+}
+
+.plan-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-steps li {
+  display: flex;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 12.8px;
+}
+
+.step-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--beam-muted);
+  font-size: 10.5px;
+  border: 1px solid var(--beam-border-strong);
+  border-radius: 50%;
+}
+
+.plan-steps li[data-status="in_progress"] .step-mark {
+  border-color: var(--beam-accent);
+}
+
+.plan-steps li[data-status="completed"] .step-mark {
+  color: var(--beam-green);
+  background: var(--beam-green-soft);
+  border-color: currentColor;
+}
+
+.plan-steps li[data-status="cancelled"] .step-text {
+  color: var(--beam-muted);
+  text-decoration: line-through;
+}
+
+.step-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.plan-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+/* The Build button and its model picker read as one split button. The card's actions are the positioned parent of the menu, because the card is wider than the pair. */
+.plan-pick {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.plan-pick .btn:first-child {
+  border-radius: 7px 0 0 7px;
+}
+
+.plan-pick .pick-btn {
+  max-width: 240px;
+  border-left-color: transparent;
+  border-radius: 0 7px 7px 0;
+}
+
+.plan-pick .pick-btn .lbl {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* prism in the thread: the wizard's pick and running steps (review.css) in a card, and one line when it is done */
+.prism {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+/* The model menu of the pick step opens over the card's edge. */
+.card.prism:has(.menu) {
+  overflow: visible;
+}
+
+/* The role menus open upward, like the plan card's: `.messages` scrolls, so a menu under the last card is clipped at the composer, and no z-index lifts it out. */
+.prism .setting-pick .menu.up {
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform-origin: bottom left;
+}
+
+.prism-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.prism-head .icon-btn {
+  margin-left: auto;
+}
+
+.prism-done {
+  min-width: 0;
+  color: var(--beam-muted);
+  font-size: 12px;
+}
+
+/* the plan while the agent builds it: a to-do bar that holds the plan card */
+.todos-bar + .todos-bar {
+  border-top-color: var(--beam-border);
+  border-radius: 0;
+}
+
+.plan-bar .card {
+  background: none;
+  border: 0;
+}
+
+.card.plan.rejected,
+.card.plan.cancelled {
+  opacity: 0.7;
+}
+
+.plan-result {
+  color: var(--beam-muted);
+  font-size: 12px;
+}
+
+/* subagents */
+.subs-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--beam-border);
+}
+
+.subs-head b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.subs-head .subs-ico {
+  flex: none;
+  color: var(--beam-accent-text);
+}
+
+.subs-head .d {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--beam-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subs-head .pill {
+  flex: none;
+  white-space: nowrap;
+}
+
+.sub + .sub {
+  border-top: 1px solid var(--beam-border);
+}
+
+.sub-head {
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.sub-head:hover {
+  background: var(--beam-hover);
+}
+
+.sub-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.sub-type {
+  flex: none;
+  padding: 1px 6px;
+  color: var(--beam-blue);
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--beam-blue-soft);
+  border-radius: 5px;
+}
+
+.sub-type[data-tone="general"] {
+  color: var(--beam-accent-text);
+  background: var(--beam-accent-soft);
+}
+
+.sub-type[data-tone="other"] {
+  color: var(--beam-muted);
+  background: var(--beam-surface-2);
+}
+
+.sub-model {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 18ch;
+  overflow: hidden;
+  color: var(--beam-faint);
+  font: 11px var(--beam-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub-task {
+  flex: 1;
+  min-width: 10ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub-meta {
+  flex: none;
+  color: var(--beam-faint);
+  font: 11px var(--beam-mono);
+}
+
+.sub-step {
+  margin: 3px 0 0 22px;
+  overflow: hidden;
+  color: var(--beam-faint);
+  font: 11.5px var(--beam-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub-step .shimmer {
+  font: inherit;
+}
+
+.sub-step.result,
+.sub-step.state {
+  color: var(--beam-muted);
+  font: 12px/1.5 var(--beam-sans);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.sub-step.state {
+  color: var(--beam-faint);
+}
+
+.sub-step.result[data-clamp] {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.sub-step.result code {
+  padding: 0 4px;
+  color: var(--beam-text);
+  font: 11px var(--beam-mono);
+  background: var(--beam-surface-2);
+  border: 1px solid var(--beam-border);
+  border-radius: 4px;
+}
+
+.sub-body {
+  padding: 0 10px 10px 32px;
+}
+
+.sub-body .explore-list {
+  margin: 0;
+}
+
+.sub-empty {
+  color: var(--beam-faint);
+  font-size: 12px;
+}
+
+/* changed files: the bar above the composer, and the card of an older turn in the thread */
+.changes {
+  font-size: 12.5px;
+  container-type: inline-size;
+}
+
+.changes-bar {
+  flex: none;
+  margin: 0 12px;
+  overflow: hidden;
+  background: var(--beam-surface-2);
+  border: 1px solid var(--beam-border-strong);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  animation: rise 0.3s var(--beam-ease);
+}
+
+.changes-bar + .composer {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.changes-card {
+  font-size: 11px;
+}
+
+.changes-card .changes-head {
+  height: 22px;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: var(--beam-radius-md);
+  transition: background 0.15s;
+}
+
+.changes-card .changes-head:hover {
+  background: var(--beam-hover);
+}
+
+.changes-card[data-open] .changes-head {
+  border-radius: 0;
+}
+
+.changes-card .changes-toggle {
+  gap: 5px;
+  color: var(--beam-faint);
+}
+
+.changes-card .changes-toggle .lbl b {
+  color: var(--beam-muted);
+  font-weight: 500;
+}
+
+.changes-card .changes-toggle:hover .lbl b,
+.changes-card[data-open] .changes-toggle .lbl b {
+  color: var(--beam-text);
+}
+
+.changes-card .stat {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.changes-card:is(:hover, [data-open]) .stat {
+  opacity: 1;
+}
+
+.changes-card .btn.small {
+  height: 18px;
+  padding: 0 6px;
+  font-size: 10.5px;
+}
+
+.changes-card .change-row {
+  gap: 6px;
+  padding: 2px 6px 2px 8px;
+  font-size: 11px;
+}
+
+.changes-card .row-actions .icon-btn {
+  width: 20px;
+  height: 20px;
+}
+
+.changes-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 6px 0 10px;
+}
+
+.changes-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  color: var(--beam-muted);
+  text-align: left;
+}
+
+.changes-toggle:hover {
+  color: var(--beam-text);
+}
+
+.changes-toggle .lbl {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.changes-toggle .lbl b {
+  color: var(--beam-text);
+  font-weight: 550;
+}
+
+.changes-toggle .stat {
+  margin-left: 2px;
+}
+
+.changes-head .btn {
+  gap: 5px;
+}
+
+.changes-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0 10px 8px 12px;
+  color: color-mix(in srgb, var(--beam-amber) 72%, var(--beam-text));
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.changes-warn svg {
+  margin-top: 1px;
+  color: var(--beam-amber);
+}
+
+.changes-list {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s var(--beam-ease);
+}
+
+.changes[data-open] .changes-list {
+  grid-template-rows: 1fr;
+}
+
+.changes-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.changes-bar .changes-scroll {
+  max-height: min(260px, 40vh);
+  overflow-y: auto;
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 3px 10px;
+  border-top: 1px solid var(--beam-border);
+}
+
+.group-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--beam-faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.group-hint {
+  padding: 0 10px 4px;
+  color: var(--beam-faint);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.change-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  border-top: 1px solid var(--beam-border);
+}
+
+.change-row:hover {
+  background: var(--beam-hover);
+}
+
+.change-row .fname {
+  font-weight: 500;
+}
+
+.change-row[data-reverted] .fname {
+  color: var(--beam-muted);
+  text-decoration: line-through;
+}
+
+.change-row .warn {
+  display: inline-flex;
+  flex: none;
+  color: var(--beam-amber);
+}
+
+.row-actions {
+  display: flex;
+  flex: none;
+}
+
+.change-note {
+  padding: 6px 10px;
+  color: var(--beam-muted);
+  font-size: 11.5px;
+  border-top: 1px solid var(--beam-border);
+}
+
+@container (max-width: 380px) {
+  .changes-head .btn-lbl {
+    display: none;
+  }
+
+  .changes-head .revert-all {
+    width: 24px;
+    padding: 0;
+  }
+
+  .change-row .fdir {
+    display: none;
+  }
+
+  .change-row .fname {
+    flex: 1 1 0;
+  }
+}
+
+/* high contrast: soft fills are transparent, so tags and badges get a border, and hover shows an outline */
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) :is(.row:hover:not(:disabled), .card.edit .card-top:hover, .sub-head:hover, .change-row:hover, .changes-toggle:hover) {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder, var(--beam-text)));
+  outline-offset: -1px;
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) :is(.tag, .sub-type) {
+  border: 1px solid currentColor;
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .card.shell .pill {
+  border: 0;
+  opacity: 1;
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) :is(.row .ok, .row-detail, .card.edit :is(.fdir, .file-ico, .file-ico-img, .file-ico-glyph, .file-ico-mask, .tag, .stat), .shell-head .prompt, .changes-card .stat) {
+  opacity: 1;
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .step-mark {
+  border-color: currentColor;
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .card-actions {
+  opacity: 1;
+}
+
+.card.shell .pill.cancelled {
+  color: var(--beam-faint);
+}
+
+/* question */
+.card.question {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-color: color-mix(in srgb, var(--beam-accent) 45%, transparent);
+}
+
+.card.question.resolved {
+  opacity: 0.7;
+  border-color: var(--beam-border);
+}
+
+.q-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.q-head .head-ico {
+  color: var(--beam-accent-text);
+}
+
+.q-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.q-prompt {
+  font-size: 12.8px;
+  overflow-wrap: anywhere;
+}
+
+.q-hint {
+  color: var(--beam-muted);
+  font-size: 11.5px;
+}
+
+.q-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.q-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 6px 9px;
+  color: var(--beam-text);
+  font-size: 12.5px;
+  text-align: left;
+  background: var(--beam-surface-2);
+  border: 1px solid var(--beam-border-strong);
+  border-radius: 7px;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.q-option:hover:not(:disabled) {
+  border-color: var(--beam-faint);
+}
+
+.q-option[data-chosen="true"] {
+  background: var(--beam-accent-soft);
+  border-color: var(--beam-accent);
+}
+
+.q-option:disabled {
+  cursor: default;
+}
+
+.q-other {
+  padding: 6px 9px;
+  color: var(--beam-text);
+  font: inherit;
+  font-size: 12.5px;
+  background: var(--beam-surface-2);
+  border: 1px solid var(--beam-border-strong);
+  border-radius: 7px;
+  outline: none;
+}
+
+.q-other:focus,
+.q-other[data-chosen="true"] {
+  border-color: var(--beam-accent);
+}
+
+.q-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  color: var(--beam-on-accent);
+  border: 1px solid var(--beam-faint);
+  border-radius: 50%;
+}
+
+.q-mark.box {
+  border-radius: 4px;
+}
+
+.q-option[data-chosen="true"] .q-mark {
+  background: var(--beam-accent-solid);
+  border-color: transparent;
+}
+
+.q-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.q-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.q-result {
+  color: var(--beam-muted);
+  font-size: 12px;
+}
+
+/* the agent's live to-do list: a bar above the changes bar and the composer */
+.todos-bar {
+  flex: none;
+  margin: 0 12px;
+  overflow: hidden;
+  font-size: 12.5px;
+  background: var(--beam-surface-2);
+  border: 1px solid var(--beam-border-strong);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  animation: rise 0.3s var(--beam-ease);
+}
+
+.todos-bar + .composer {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.todos-bar + .changes-bar {
+  border-top-color: var(--beam-border);
+  border-radius: 0;
+}
+
+.todos-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 6px 0 10px;
+}
+
+.todos-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  color: var(--beam-muted);
+  text-align: left;
+}
+
+.todos-toggle:hover {
+  color: var(--beam-text);
+}
+
+.todos-toggle b {
+  flex: none;
+  color: var(--beam-text);
+  font-weight: 550;
+}
+
+.todos-bar[data-done] .todos-toggle b {
+  color: var(--beam-green);
+}
+
+.todos-current {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todos-list {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s var(--beam-ease);
+}
+
+.todos-bar[data-open] .todos-list {
+  grid-template-rows: 1fr;
+}
+
+.todos-clip {
+  min-height: 0;
+  max-height: min(220px, 35vh);
+  overflow-y: auto;
+}
+
+.todos-steps {
+  padding: 0 10px 8px;
+}

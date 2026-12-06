@@ -1,0 +1,612 @@
+.messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 0 0 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* Reserve both 8px scrollbar gutters so the thread stays centered with the composer. */
+  scrollbar-gutter: stable both-edges;
+}
+
+/* The thread of another tab stays laid out, so it keeps its scroll position and folds. `display: none` and `content-visibility: hidden` drop the layout, and a hidden thread would then read a wrong height and scroll position. */
+.messages > * {
+  width: 100%;
+  max-width: calc(var(--beam-content-width) - 16px);
+  margin-inline: auto;
+}
+
+.messages[hidden] {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+/* turns: the user message sticks to the top of its turn while the agent's rows scroll under it */
+.turn {
+  flex: none;
+  padding: 0 8px;
+}
+
+.turn + .turn {
+  margin-top: 14px;
+}
+
+.user-msg {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 12px 0 10px;
+  background: linear-gradient(var(--beam-bg) 80%, transparent);
+}
+
+.user-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 40vh;
+  padding: 10px 12px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.5;
+  background: var(--beam-bubble);
+  border: 1px solid var(--beam-border-strong);
+  border-radius: var(--beam-radius-xl);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.user-card:hover {
+  border-color: var(--beam-faint);
+}
+
+.user-card .chip {
+  max-width: 200px;
+  animation: none;
+}
+
+.user-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Folded: two lines, so a long prompt stays compact while sticky. */
+.user-text.folded {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.user-more {
+  align-self: flex-start;
+  padding: 0;
+  color: var(--beam-accent-text);
+  font-size: 12px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.user-more:hover {
+  text-decoration: underline;
+}
+
+.user-card .tok {
+  font-weight: 500;
+}
+
+.user-card a.tok {
+  cursor: pointer;
+}
+
+.user-card a.tok:hover {
+  color: var(--beam-accent-text);
+  text-decoration: underline;
+}
+
+.image-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.75);
+  cursor: zoom-out;
+}
+
+.image-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.agent {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 4px 0 0;
+}
+
+.agent > :is(.prose, .card:not(.edit, .shell, .changes-card), .error-card) {
+  margin-block: 6px;
+}
+
+.agent > :first-child {
+  margin-top: 0;
+}
+
+.agent > :last-child {
+  margin-bottom: 0;
+}
+
+.agent.enter {
+  animation: rise 0.3s var(--beam-ease);
+}
+
+/* a turn that was there when the chat opened, or that a replay brought, does not animate its cards */
+.agent.settled .card,
+.agent.settled .chip,
+.agent.settled .error-card {
+  animation: none;
+}
+
+/* thought and collapsed activity: disclosure rows with an indented body */
+.thought-row,
+.activity-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 16px);
+  min-height: 28px;
+  margin: 0 -8px;
+  padding: 3px 8px;
+  color: var(--beam-muted);
+  font-size: 12.5px;
+  text-align: left;
+  border-radius: var(--beam-radius-md);
+  user-select: none;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.activity-row {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+}
+
+.activity-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.activity-main > .spin {
+  margin-inline: 1px;
+}
+
+.activity-thought {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.activity-thought .activity-ico {
+  margin-top: 2px;
+}
+
+.activity-thought-text {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.thought-row:hover,
+.activity-row:hover {
+  color: var(--beam-text);
+  background: var(--beam-hover);
+}
+
+.activity-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.activity-ico {
+  flex: none;
+  color: var(--beam-faint);
+}
+
+.thought-row .lbl,
+.activity-row .lbl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thought-row .chev,
+.activity-row .chev {
+  flex: none;
+  color: var(--beam-faint);
+  transition: transform 0.2s var(--beam-ease);
+}
+
+.thought-row[aria-expanded="true"] .chev,
+.activity-row[aria-expanded="true"] .chev {
+  transform: rotate(90deg);
+}
+
+.activity-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 6px 7px;
+  padding: 2px 0 2px 10px;
+  border-left: 1px solid var(--beam-border-strong);
+}
+
+/* Collapse clips overflow, so nested rows stay inside the indented body instead of bleeding into turn padding. */
+.activity-body :is(.row, .thought-row, .card.edit, .card.shell) {
+  width: 100%;
+  margin-inline: 0;
+}
+
+.activity-body .thought-row {
+  gap: 6px;
+  min-height: 20px;
+  padding: 1px 8px;
+  color: var(--beam-faint);
+  font-size: 11px;
+}
+
+.activity-body .thought-row > svg:first-child {
+  width: 11px;
+  height: 11px;
+}
+
+.activity-body .thought-row .chev {
+  width: 10px;
+  height: 10px;
+}
+
+.thought-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s var(--beam-ease);
+}
+
+.thought-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.thought-collapse > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.thought .thought-body {
+  margin: 2px 0 6px 7px;
+  padding: 2px 0 2px 14px;
+  color: var(--beam-muted);
+  font-size: 12.5px;
+  font-style: italic;
+  line-height: 1.55;
+  border-left: 1px solid var(--beam-border-strong);
+}
+
+.thought .thought-body code {
+  font-style: normal;
+}
+
+/* permission request */
+.card.perm {
+  padding: 12px;
+  background:
+    linear-gradient(var(--beam-amber-soft), var(--beam-amber-soft)),
+    var(--beam-surface);
+  border-color: color-mix(in srgb, var(--beam-amber) 45%, transparent);
+}
+
+.card.perm.resolved {
+  opacity: 0.6;
+}
+
+.perm-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-bottom: 10px;
+  font-size: 12.8px;
+}
+
+.perm-head > svg {
+  margin-top: 2px;
+  color: var(--beam-amber);
+}
+
+.perm-head > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.perm-head b {
+  font-weight: 550;
+}
+
+.perm-detail {
+  max-height: 120px;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow: auto;
+  color: var(--beam-muted);
+  font: 11.5px/1.5 var(--beam-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.perm-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* errors and notes */
+.error-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  background:
+    linear-gradient(var(--beam-red-soft), var(--beam-red-soft)),
+    var(--beam-surface);
+  border: 1px solid color-mix(in srgb, var(--beam-red) 45%, transparent);
+  border-radius: var(--beam-radius-lg);
+  animation: rise 0.3s var(--beam-ease);
+}
+
+.error-ico {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: var(--beam-red);
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.error-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.error-msg {
+  font-size: 12.8px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  color: var(--beam-faint);
+  font-size: 12px;
+}
+
+/* the agent is busy: the breathing logo before the first row, a quiet line after it */
+.thinking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.logo.think {
+  animation: breathe 1.6s var(--beam-ease) infinite;
+}
+
+.working {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 2px;
+}
+
+.working .shimmer {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* the caret of the text that streams in: after the last word of the last block */
+.prose.streaming > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+.prose.streaming > :is(ul, ol, blockquote):last-child :is(li, p):last-child:not(:has(:is(ul, ol, p, blockquote)))::after,
+.prose.streaming:has(> :is(.code, .table-wrap, hr):last-child)::after,
+.prose.streaming:empty::after {
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--beam-accent);
+  border-radius: 1px;
+  animation: blink 1s steps(2) infinite;
+  content: "";
+}
+
+.prose.streaming:has(> :is(.code, .table-wrap, hr):last-child)::after {
+  display: block;
+  margin-top: 6px;
+  margin-left: 2px;
+}
+
+/* the footer of a finished turn */
+.msg-foot {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+  color: var(--beam-faint);
+  font-size: 11.5px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.turn:hover .msg-foot,
+.turn:focus-within .msg-foot {
+  opacity: 1;
+}
+
+.msg-foot .icon-btn {
+  width: 24px;
+  height: 24px;
+  color: var(--beam-faint);
+}
+
+.msg-foot .icon-btn:hover {
+  color: var(--beam-text);
+}
+
+.msg-foot .meta {
+  padding-left: 4px;
+}
+
+@media (hover: none) {
+  .msg-foot {
+    opacity: 1;
+  }
+}
+
+/* high contrast: the soft fills are transparent, so the borders carry the color, and dimming would lower the contrast */
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .card.perm.resolved {
+  opacity: 1;
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .card.perm {
+  border-color: var(--beam-amber);
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .error-card {
+  border-color: var(--beam-red);
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) :is(.thought-row, .activity-row):hover {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder, var(--beam-text)));
+  outline-offset: -1px;
+}
+
+/* Floats under a selection in the thread; quote.tsx places it. */
+.quote-btn {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  color: var(--beam-text);
+  font: 500 12px var(--beam-sans);
+  white-space: nowrap;
+  background: var(--beam-surface);
+  border: 1px solid var(--beam-border-strong);
+  border-radius: var(--beam-radius-sm);
+  box-shadow: var(--beam-shadow);
+  cursor: pointer;
+  animation: quote-in 120ms var(--beam-ease);
+}
+
+.quote-btn:hover {
+  background: color-mix(in srgb, var(--beam-accent) 10%, var(--beam-surface));
+  border-color: var(--beam-accent);
+}
+
+.quote-btn:focus-visible {
+  outline: 1px solid var(--beam-focus);
+}
+
+.quote-btn kbd {
+  margin-left: 2px;
+}
+
+/* Floating jump-to-bottom button inside `.app-main`, above the composer bars. */
+.scroll-bottom {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--beam-muted);
+  background: var(--beam-surface);
+  border: 1px solid var(--beam-border-strong);
+  border-radius: 50%;
+  box-shadow: var(--beam-shadow);
+  transform: translateX(-50%);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    transform 0.1s;
+}
+
+.scroll-bottom:hover {
+  color: var(--beam-text);
+  background: var(--beam-surface-2);
+  border-color: var(--beam-faint);
+}
+
+.scroll-bottom:active {
+  transform: translateX(-50%) scale(0.95);
+}
+
+.scroll-bottom:focus-visible {
+  outline: 1px solid var(--beam-focus);
+}
+
+@keyframes quote-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quote-btn {
+    animation: none;
+  }
+}

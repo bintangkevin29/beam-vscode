@@ -1,0 +1,328 @@
+{
+  "name": "beam",
+  "displayName": "beam",
+  "description": "Chat with the Cursor agent from any workspace, rooted where you choose.",
+  "version": "0.0.91",
+  "publisher": "beam-dev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bintangkevin29/beam-vscode.git"
+  },
+  "icon": "media/beam-icon.png",
+  "packageManager": "pnpm@11.18.0",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "AI",
+    "Chat"
+  ],
+  "keywords": [
+    "cursor",
+    "agent",
+    "chat",
+    "monorepo",
+    "acp"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onWebviewPanel:beam.chatEditor"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "beam",
+          "title": "beam",
+          "icon": "media/beam-activitybar.svg"
+        }
+      ]
+    },
+    "views": {
+      "beam": [
+        {
+          "type": "webview",
+          "id": "beam.chat",
+          "name": "Chat"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "beam.openChat",
+        "title": "Open Chat",
+        "category": "beam"
+      },
+      {
+        "command": "beam.newAgent",
+        "title": "New Agent",
+        "category": "beam"
+      },
+      {
+        "command": "beam.openChatInEditor",
+        "title": "Open Chat in Editor",
+        "category": "beam",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "beam.closeAgent",
+        "title": "Close Agent Tab",
+        "category": "beam"
+      },
+      {
+        "command": "beam.resetChat",
+        "title": "Reset Chat",
+        "category": "beam"
+      },
+      {
+        "command": "beam.nextAgent",
+        "title": "Next Agent",
+        "category": "beam"
+      },
+      {
+        "command": "beam.previousAgent",
+        "title": "Previous Agent",
+        "category": "beam"
+      },
+      {
+        "command": "beam.addSelection",
+        "title": "Add Selection to Chat",
+        "category": "beam"
+      },
+      {
+        "command": "beam.addFile",
+        "title": "Add to Chat",
+        "category": "beam"
+      },
+      {
+        "command": "beam.insertFilePath",
+        "title": "Insert File Path into Chat",
+        "category": "beam"
+      },
+      {
+        "command": "beam.addProblems",
+        "title": "Add Problems to Chat",
+        "category": "beam"
+      },
+      {
+        "command": "beam.addTerminalOutput",
+        "title": "Add Terminal Output to Chat",
+        "category": "beam"
+      },
+      {
+        "command": "beam.addGitDiff",
+        "title": "Add Git Diff to Chat",
+        "category": "beam"
+      },
+      {
+        "command": "beam.showAgentRoot",
+        "title": "Show Agent Root",
+        "category": "beam"
+      },
+      {
+        "command": "beam.restartAgent",
+        "title": "Restart Agent",
+        "category": "beam"
+      },
+      {
+        "command": "beam.showHistory",
+        "title": "Show Chat History",
+        "category": "beam",
+        "icon": "$(history)"
+      },
+      {
+        "command": "beam.reviewChanges",
+        "title": "Open Prism",
+        "category": "beam"
+      },
+      {
+        "command": "beam.setGitlabToken",
+        "title": "Set GitLab Token",
+        "category": "beam"
+      },
+      {
+        "command": "beam.clearGitlabToken",
+        "title": "Remove GitLab Token",
+        "category": "beam"
+      },
+      {
+        "command": "beam.setApiKey",
+        "title": "Set Cursor API Key",
+        "category": "beam"
+      },
+      {
+        "command": "beam.clearApiKey",
+        "title": "Remove Cursor API Key",
+        "category": "beam"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "beam.openChatInEditor",
+          "when": "view == beam.chat",
+          "group": "navigation"
+        },
+        {
+          "command": "beam.showHistory",
+          "when": "view == beam.chat",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "beam.addSelection",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "beam.addFile",
+          "when": "editorIsOpen"
+        },
+        {
+          "command": "beam.insertFilePath",
+          "when": "editorIsOpen"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "beam.addSelection",
+          "when": "editorHasSelection",
+          "group": "beam@1"
+        },
+        {
+          "command": "beam.insertFilePath",
+          "when": "editorTextFocus && resourceScheme == file",
+          "group": "beam@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "beam.addFile",
+          "when": "resourceScheme == file",
+          "group": "beam@1"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "beam.addFile",
+          "when": "resourceScheme == file",
+          "group": "beam@1"
+        },
+        {
+          "command": "beam.insertFilePath",
+          "when": "resourceScheme == file",
+          "group": "beam@2"
+        }
+      ],
+      "terminal/context": [
+        {
+          "command": "beam.addTerminalOutput",
+          "group": "beam@1"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "beam.addGitDiff",
+          "when": "scmProvider == git",
+          "group": "beam@1"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "beam.addSelection",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l",
+        "when": "editorTextFocus && editorHasSelection"
+      },
+      {
+        "command": "beam.insertFilePath",
+        "key": "ctrl+alt+shift+p",
+        "mac": "cmd+alt+shift+p",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "beam.addTerminalOutput",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l",
+        "when": "terminalFocus"
+      }
+    ],
+    "configuration": {
+      "title": "beam",
+      "properties": {
+        "beam.agentRoot": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Folder the agent runs from. Relative paths resolve against the `.code-workspace` file's folder, or the first workspace folder. Leave empty to auto-detect the repo root (`nx.json`, `pnpm-workspace.yaml`, `turbo.json`, `lerna.json`, `rush.json`, `package.json` workspaces, then `.git`)."
+        },
+        "beam.agentPath": {
+          "type": "string",
+          "default": "agent",
+          "description": "Path to the Cursor CLI binary."
+        },
+        "beam.coauthor.commits": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Let Cursor add `Co-authored-by: Cursor <cursoragent@cursor.com>` to the commits that the agent makes. Off removes it. It applies to chats that open after the change; open chats keep their value until the agent restarts. The same switch is on beam's settings screen."
+        },
+        "beam.accentColor": {
+          "type": "string",
+          "default": "",
+          "pattern": "^(#[0-9a-fA-F]{6})?$",
+          "markdownDescription": "Accent color of beam's panel and logo, as `#rrggbb`. Leave empty for beam's teal (`#3ccdcf`). The same picker is on beam's settings screen."
+        },
+        "beam.model": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Model for a new chat in a workspace where you have not picked a model yet, a model name such as `composer-2.5` or `claude-opus-5-5`. Once you pick a model in the panel, beam remembers it for the workspace and starts new chats with it. The effort level, Fast and other parameters are set in the panel's model menu. Leave empty for the model that the CLI saved."
+        },
+        "beam.doodle": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the wandering doodle companion above the input box. The same switch is on beam's settings screen."
+        },
+        "beam.whip": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the whip handle next to the input box on wide panels. Cracking the whip during a running turn silently nudges the agent to work faster. The same switch is on beam's settings screen."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "probe": "tsx scripts/probe.mts",
+    "package": "pnpm build && vsce package --no-dependencies",
+    "test": "tsx --test test/*.test.ts",
+    "preview:webview": "pnpm build && node scripts/webview-preview.mjs",
+    "test:integration": "pnpm build && node scripts/integration.mjs"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "2.0.2",
+    "diff": "9.0.0",
+    "jsonc-parser": "3.3.1",
+    "mermaid": "^12.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "shiki": "4.5.0",
+    "sql.js": "1.15.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/sql.js": "^1.4.11",
+    "@types/vscode": "1.100.0",
+    "@vscode/vsce": "^4.0.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

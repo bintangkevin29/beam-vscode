@@ -1,0 +1,744 @@
+.composer-wrap {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  max-width: var(--beam-content-width);
+  margin-inline: auto;
+  padding: 0 0 10px;
+}
+
+.composer {
+  --composer-shadow: 0 4px 20px color-mix(in srgb, var(--vscode-widget-shadow, transparent) 35%, transparent);
+  position: relative;
+  container-type: inline-size;
+  margin: 0 12px;
+  padding: 8px 8px 6px;
+  background: var(--beam-bubble);
+  border: 1px solid var(--beam-border-strong);
+  border-radius: var(--beam-radius-2xl);
+  box-shadow: var(--composer-shadow);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.composer:focus-within {
+  border-color: color-mix(in srgb, var(--beam-focus) 60%, var(--beam-border-strong));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--beam-focus) 18%, transparent),
+    var(--composer-shadow);
+}
+
+.composer.dragging {
+  outline: 1.5px dashed var(--beam-focus);
+  outline-offset: 3px;
+}
+
+.composer .chips {
+  padding: 0 2px 6px;
+}
+
+.composer .chip {
+  max-width: 200px;
+}
+
+/* The input box: a textarea with transparent text over a mirror that draws the same text with the tokens. Both need the same font, padding, border, wrapping and width, or the highlights drift. */
+.input-wrap {
+  position: relative;
+}
+
+.input-wrap textarea,
+.input-mirror {
+  margin: 0;
+  padding: 2px 4px;
+  font: calc(var(--beam-font-size) + 0.2px) / 1.5 var(--beam-sans);
+  font-kerning: auto;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-indent: 0;
+  text-transform: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  tab-size: 8;
+  border: 0;
+}
+
+.input-wrap textarea {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+  color: transparent;
+  background: transparent;
+  outline: 0;
+  resize: none;
+  caret-color: var(--beam-text);
+}
+
+.input-wrap textarea::placeholder {
+  color: var(--beam-faint);
+}
+
+.input-mirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--beam-text);
+  pointer-events: none;
+}
+
+.composer .toolbar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.toolbar .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.toolbar .icon-btn {
+  width: 26px;
+  height: 26px;
+}
+
+.pick {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  color: var(--beam-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  border-radius: 7px;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.pick .lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pick .chev {
+  color: var(--beam-faint);
+}
+
+.model-logo {
+  display: inline-flex;
+  flex: none;
+}
+
+.pick .sub {
+  flex: none;
+  color: var(--beam-faint);
+}
+
+.pick:disabled {
+  opacity: 0.5;
+}
+
+.pick:not(.mode-pick):hover:not(:disabled),
+.pick:not(.mode-pick).open {
+  color: var(--beam-text);
+  background: var(--beam-hover);
+}
+
+.mode-pick .chev {
+  color: inherit;
+  opacity: 0.6;
+}
+
+.mode-pick:hover:not(:disabled),
+.mode-pick.open {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 32%, transparent);
+}
+
+/* A pinned command shows its name in the accent color. The name can be long, so it gives way like the model name. */
+.skill-pick.pinned {
+  color: var(--beam-accent-text);
+  background: var(--beam-accent-soft);
+}
+
+.skill-pick.pinned:hover:not(:disabled),
+.skill-pick.pinned.open,
+.mt-btn.on {
+  color: var(--beam-accent-text);
+}
+
+.mt-btn.on {
+  background: var(--beam-accent-soft);
+}
+
+.skill-menu .menu-list {
+  max-height: 260px;
+}
+
+/* The mode keeps its size; the model name gives way first, with the effort and fast hints after it. */
+.mode-pick {
+  flex: none;
+}
+
+/* Narrow panels, by the width of the composer's content. Under 400px the effort hint goes and under 330px the pills lose their chevrons, so that the model name stays whole. */
+@container (max-width: 400px) {
+  .model-pick .sub {
+    display: none;
+  }
+}
+
+@container (max-width: 330px) {
+  .pick .chev {
+    display: none;
+  }
+}
+
+.send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: 2px;
+  color: var(--beam-send-fg);
+  background: var(--beam-send-bg);
+  border-radius: 50%;
+  transition:
+    transform 0.15s var(--beam-ease),
+    opacity 0.15s,
+    background 0.15s;
+}
+
+.send:hover:not(:disabled) {
+  transform: scale(1.06);
+}
+
+.send:disabled {
+  opacity: 0.25;
+}
+
+.send.stop {
+  color: var(--beam-text);
+  background: var(--beam-surface-2);
+  border: 1px solid var(--beam-border-strong);
+}
+
+.send.open {
+  transform: scale(1.06);
+}
+
+/* the messages that wait for the end of the turn, above the input box */
+.queued {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 6px;
+  padding: 0 2px 6px;
+  list-style: none;
+  border-bottom: 1px solid var(--beam-border);
+}
+
+.queued-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 24px;
+  color: var(--beam-muted);
+}
+
+.queued-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  color: var(--beam-muted);
+  font-size: 11px;
+  line-height: 16px;
+  background: var(--beam-surface-2);
+  border-radius: 8px;
+}
+
+.queued-tag:not([data-delivery="queue"]) {
+  color: var(--beam-accent-text);
+  background: var(--beam-accent-soft);
+}
+
+.queued-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queued-promote {
+  flex: none;
+  padding: 0 6px;
+  color: var(--beam-muted);
+  font: inherit;
+  font-size: 11px;
+  line-height: 18px;
+  background: none;
+  border: 1px solid var(--beam-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.queued-promote:hover {
+  color: var(--beam-accent-text);
+  border-color: var(--beam-accent);
+}
+
+.queued-x {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* the line under the box: the root folder and a hint for the mode */
+.hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 16px 0;
+  color: var(--beam-faint);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.hint-mode {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the pinned commands and skills, where the mode hint is while none is pinned */
+.skill-tags {
+  display: flex;
+  min-width: 0;
+  gap: 4px;
+}
+
+.skill-tag {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 20px;
+  padding: 0 2px 0 6px;
+  color: var(--beam-accent-text);
+  background: var(--beam-accent-soft);
+  border-radius: 10px;
+}
+
+.skill-tag .n {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.skill-tag .x {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.skill-tag .x:hover,
+.skill-tag .x:focus-visible {
+  background: var(--beam-hover);
+  opacity: 1;
+}
+
+.root-chip {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 55%;
+  height: 20px;
+  padding: 0 5px;
+  color: var(--beam-faint);
+  border-radius: 4px;
+}
+
+.root-chip:hover {
+  color: var(--beam-muted);
+  background: var(--beam-hover);
+}
+
+.root-chip b {
+  overflow: hidden;
+  color: var(--beam-muted);
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+/* The pick menus, above the composer's toolbar and on the plan card in the thread. The mention list spans the box; the others are as wide as their rows. */
+.composer .menu,
+.model-menu {
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: 100%;
+  max-height: min(75vh, 480px);
+}
+
+.composer .menu,
+.composer .model-menu {
+  min-width: min(230px, 100%);
+}
+
+/* The effort flyout of a model row: beside the menu, above the list that would clip it, and on the row that the pointer or the arrow keys chose. */
+.model-menu .flyout {
+  position: absolute;
+  z-index: 21;
+  min-width: 132px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.mf {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 12.8px;
+  text-align: left;
+  border-radius: 7px;
+}
+
+.mf:hover,
+.mf:focus-visible {
+  background: var(--beam-hover);
+}
+
+.mf .check {
+  color: var(--beam-accent-text);
+  visibility: hidden;
+}
+
+.mf.on .check {
+  visibility: visible;
+}
+
+/* The model list can have dozens of rows. It scrolls, and the model's settings and the note stay in view under it. The scrollbar is hidden: the pointer crossing its gutter left the row, which closed the effort flyout. */
+.menu-list {
+  min-height: 72px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.menu-list::-webkit-scrollbar {
+  display: none;
+}
+
+.menu-settings,
+.menu > .sec {
+  flex: none;
+}
+
+.menu.mentions {
+  display: block;
+  right: 0;
+  left: 0;
+  width: auto;
+  min-width: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.menu .mi {
+  min-width: 0;
+}
+
+.menu .mi .grow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu .mi .d {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mi:disabled {
+  opacity: 0.45;
+}
+
+.mi:focus-visible {
+  background: var(--beam-hover);
+}
+
+.menu-note {
+  padding: 6px 8px;
+  color: var(--beam-muted);
+  font-size: 12px;
+}
+
+.mentions .mi {
+  gap: 8px;
+  padding: 5px 8px;
+}
+
+.mentions .mi-name {
+  flex: none;
+  max-width: 65%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mentions .path,
+.mentions .mi-name.prompt {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+
+.mi-ic {
+  color: var(--beam-muted);
+}
+
+/* chips, as in the prototype: a 14px icon or thumbnail, the label, and a small remove button. Also used by user messages. */
+.chip img {
+  height: 14px;
+  max-width: 28px;
+  border-radius: 2px;
+}
+
+.chip .chip-ic {
+  color: var(--beam-muted);
+}
+
+.chip > .file-link {
+  color: inherit;
+}
+
+.chip.static {
+  padding-right: 7px;
+}
+
+.chip-remove {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  color: var(--beam-faint);
+  border-radius: 4px;
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .pick:not(.mode-pick) {
+  border: 1px solid var(--beam-border-strong);
+}
+
+/* The 1px borders of the pills take room from the model name. */
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .pick {
+  padding: 0 5px;
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .pick:hover:not(:disabled),
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .mi.sel,
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .mi:focus-visible {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder, var(--beam-text)));
+  outline-offset: -1px;
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .composer:focus-within {
+  border-color: var(--beam-focus);
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .send {
+  border: 1px solid var(--beam-border-strong);
+}
+
+:is(body.vscode-high-contrast, body.vscode-high-contrast-light) .send:disabled {
+  opacity: 0.5;
+}
+
+/* Context ring and its popover. The category colors are tokens mixed from the theme, so they follow it. */
+.ctx-btn .ctx-ring .track {
+  stroke: var(--beam-border-strong);
+}
+
+.ctx-btn .ctx-ring .arc {
+  stroke: var(--beam-muted);
+  transition: stroke-dasharray 0.3s var(--beam-ease);
+}
+
+.ctx-btn .ctx-ring[data-level="high"] .arc {
+  stroke: var(--beam-amber);
+}
+
+.ctx-btn .ctx-ring[data-level="full"] .arc {
+  stroke: var(--beam-red);
+}
+
+.ctx-btn.open {
+  background: var(--beam-hover);
+}
+
+.context-menu {
+  width: 260px;
+}
+
+.ctx-head {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 8px 6px;
+  font-size: 12px;
+}
+
+.ctx-head b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ctx-head .of {
+  color: var(--beam-muted);
+}
+
+.ctx-head .pct {
+  margin-left: auto;
+  color: var(--beam-muted);
+}
+
+.ctx-head[data-level="high"] .pct {
+  color: var(--beam-amber);
+}
+
+.ctx-head[data-level="full"] .pct {
+  color: var(--beam-red);
+}
+
+.ctx-bar {
+  display: flex;
+  height: 8px;
+  margin: 0 8px 8px;
+  overflow: hidden;
+  background: var(--beam-border);
+  border-radius: 4px;
+}
+
+.ctx-seg {
+  flex: none;
+  min-width: 2px;
+  height: 100%;
+  background: var(--beam-faint);
+}
+
+.ctx-rows {
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+}
+
+.ctx-rows li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 4px;
+  font-size: 12px;
+}
+
+.ctx-rows .ctx-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-rows .ctx-n {
+  font-variant-numeric: tabular-nums;
+}
+
+.ctx-rows .ctx-p {
+  flex: none;
+  width: 36px;
+  color: var(--beam-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ctx-rows .free {
+  color: var(--beam-muted);
+}
+
+.ctx-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--beam-faint);
+  border-radius: 2px;
+}
+
+.ctx-rows .free .ctx-dot {
+  background: var(--beam-border);
+}
+
+.ctx-seg[data-cat="system_prompt"],
+.ctx-dot[data-cat="system_prompt"] {
+  background: var(--beam-blue);
+}
+
+.ctx-seg[data-cat="tools"],
+.ctx-dot[data-cat="tools"] {
+  background: var(--beam-green);
+}
+
+.ctx-seg[data-cat="rules"],
+.ctx-dot[data-cat="rules"] {
+  background: var(--beam-amber);
+}
+
+.ctx-seg[data-cat="skills"],
+.ctx-dot[data-cat="skills"] {
+  background: var(--beam-accent);
+}
+
+.ctx-seg[data-cat="mcp"],
+.ctx-dot[data-cat="mcp"] {
+  background: var(--beam-red);
+}
+
+.ctx-seg[data-cat="subagents"],
+.ctx-dot[data-cat="subagents"] {
+  background: color-mix(in srgb, var(--beam-blue) 55%, var(--beam-red));
+}
+
+.ctx-seg[data-cat="summarized_conversation"],
+.ctx-dot[data-cat="summarized_conversation"] {
+  background: color-mix(in srgb, var(--beam-text) 35%, var(--beam-bg));
+}
+
+.ctx-seg[data-cat="conversation"],
+.ctx-dot[data-cat="conversation"] {
+  background: color-mix(in srgb, var(--beam-text) 62%, var(--beam-bg));
+}

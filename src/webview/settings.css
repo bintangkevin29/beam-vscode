@@ -1,0 +1,305 @@
+/* The screen is a sibling of the chat in `#app`, so that `inert` on the chat does not reach it. */
+#app {
+  position: relative;
+}
+
+.settings {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: var(--beam-bg);
+}
+
+.settings:not(.review) {
+  container-type: inline-size;
+}
+
+/* The body scrolls under the header, so the header stays in view. */
+.settings-head {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--beam-border);
+}
+
+.settings-head-inner {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+}
+
+.settings-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settings-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 16px 16px;
+  overflow-y: auto;
+}
+
+.settings-group > .sec {
+  margin: 0;
+  padding: 0 4px 6px;
+}
+
+/* One surface for a section. No `overflow: hidden`: the model menu opens over the rows. */
+.settings-list {
+  background: var(--beam-surface);
+  border: 1px solid var(--beam-border);
+  border-radius: var(--beam-radius-lg);
+}
+
+/* A row: text on the left, controls on the right. A narrow panel wraps the controls under the text. `position: relative` makes the row the container of the model menu. */
+.setting {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 12px;
+  color: var(--beam-text);
+  text-align: left;
+  background: none;
+  border: 0;
+}
+
+.setting + .setting {
+  border-top: 1px solid var(--beam-border);
+}
+
+button.setting {
+  cursor: pointer;
+  transition: background 120ms var(--beam-ease);
+}
+
+button.setting:first-child {
+  border-top-left-radius: calc(var(--beam-radius-lg) - 1px);
+  border-top-right-radius: calc(var(--beam-radius-lg) - 1px);
+}
+
+button.setting:last-child {
+  border-bottom-left-radius: calc(var(--beam-radius-lg) - 1px);
+  border-bottom-right-radius: calc(var(--beam-radius-lg) - 1px);
+}
+
+button.setting:hover {
+  background: var(--beam-surface-2);
+}
+
+button.setting:focus-visible {
+  outline: 1px solid var(--beam-focus);
+  outline-offset: -1px;
+}
+
+.setting-text {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.setting-control,
+.setting-actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.setting-name {
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+.setting-hint {
+  font-size: 11.5px;
+  color: var(--beam-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.setting-field .setting-control {
+  flex: 0 1 220px;
+}
+
+.setting-input {
+  width: 100%;
+  padding: 5px 8px;
+  color: var(--beam-text);
+  font: inherit;
+  font-family: var(--beam-mono);
+  font-size: 12px;
+  background: var(--beam-surface-2);
+  border: 1px solid var(--beam-border-strong);
+  border-radius: 7px;
+  outline: 0;
+}
+
+.setting-input:focus {
+  border-color: var(--beam-accent);
+}
+
+.setting-input::placeholder {
+  color: var(--beam-faint);
+}
+
+.accent-picker {
+  align-items: center;
+  gap: 12px;
+}
+
+.accent-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+  max-width: 116px;
+}
+
+.accent-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  cursor: pointer;
+  background: var(--swatch);
+  border: 2px solid transparent;
+  border-radius: 50%;
+}
+
+.accent-swatch[aria-checked="true"] {
+  border-color: var(--beam-text);
+  box-shadow: inset 0 0 0 2px var(--beam-bg);
+}
+
+.accent-swatch:focus-visible {
+  outline: 1px solid var(--beam-focus);
+  outline-offset: 2px;
+}
+
+/* Hue is the angle and saturation the distance from the center (gray), at 50% lightness: `wheelColor` in accent-lib.ts. */
+.accent-wheel {
+  position: relative;
+  flex: none;
+  width: 84px;
+  height: 84px;
+  cursor: crosshair;
+  touch-action: none;
+  background:
+    radial-gradient(circle closest-side, hsl(0 0% 50%), hsl(0 0% 50% / 0)),
+    conic-gradient(hsl(0 100% 50%), hsl(60 100% 50%), hsl(120 100% 50%), hsl(180 100% 50%), hsl(240 100% 50%), hsl(300 100% 50%), hsl(360 100% 50%));
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--beam-border-strong);
+}
+
+.accent-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  pointer-events: none;
+  background: var(--dot);
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+
+/* The menu opens downward: an upward menu would leave the scrolling body at the top, where nothing can scroll to it. A downward one only makes the body longer. */
+.setting-pick .menu.up {
+  top: calc(100% + 6px);
+  bottom: auto;
+  transform-origin: top left;
+}
+
+.setting-pick .pick-btn {
+  max-width: 220px;
+}
+
+.setting-pick .pick-btn .lbl {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setting .switch {
+  margin-left: auto;
+}
+
+@container (min-width: 560px) {
+  .settings:not(.review) .settings-head {
+    padding: 10px 24px;
+  }
+
+  .settings:not(.review) .settings-head-inner,
+  .settings:not(.review) .settings-group {
+    width: 100%;
+    max-width: 680px;
+    margin-inline: auto;
+  }
+
+  .settings:not(.review) .settings-body {
+    gap: 18px;
+    padding: 20px 24px 32px;
+  }
+
+  .settings:not(.review) .setting {
+    padding: 13px 16px;
+    gap: 10px 18px;
+  }
+
+  .settings:not(.review) .setting-text {
+    max-width: 48ch;
+  }
+}
+
+@container (min-width: 760px) {
+  .settings:not(.review) .settings-head {
+    padding: 10px 28px;
+  }
+
+  .settings:not(.review) .settings-head-inner,
+  .settings:not(.review) .settings-group {
+    max-width: 860px;
+  }
+
+  .settings:not(.review) .settings-body {
+    gap: 24px;
+    padding: 26px 28px 40px;
+  }
+
+  .settings:not(.review) .settings-group {
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr);
+    gap: 8px 24px;
+    align-items: start;
+  }
+
+  .settings:not(.review) .settings-group > .sec {
+    padding: 14px 0 0;
+  }
+
+  .settings:not(.review) .setting-field .setting-control {
+    flex: 0 1 250px;
+  }
+
+  .settings:not(.review) .setting-pick .pick-btn {
+    max-width: 250px;
+  }
+}
